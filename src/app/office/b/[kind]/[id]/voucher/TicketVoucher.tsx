@@ -350,7 +350,7 @@ const css = `
   height:1px;
   border-top:1px dashed rgba(255,255,255,.65);
   position:relative;
-  margin:0 0 16px;
+  margin:0;
 }
 .tv-line:before{
   content:'';
@@ -697,7 +697,8 @@ export default function TicketVoucher(p: Props) {
               color: p.statusColor,
               display: 'block',
               textAlign: 'center',
-              padding: statusText ? '20px 14px' : '12px 16px',
+              padding: statusText ? '20px 14px' : '6px 12px',
+              width: statusText ? '100%' : 'fit-content',
               border: statusText
                 ? '2px solid ' + p.statusColor
                 : '1px solid #c5e5d2',
@@ -705,7 +706,7 @@ export default function TicketVoucher(p: Props) {
             }}
           >
             <div style={{
-              fontSize: statusText ? 12 : 16,
+              fontSize: statusText ? 12 : 11,
               fontWeight: 800,
               letterSpacing: '.08em',
             }}>
@@ -739,7 +740,7 @@ export default function TicketVoucher(p: Props) {
                 </div>
                 <div className="tv-mid">
                   <div className="tv-line"><i /></div>
-                  <span>{l.duration}</span>
+
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <p className="tv-time">{l.arrTime}</p>
@@ -783,7 +784,9 @@ export default function TicketVoucher(p: Props) {
             <div><small>Baggage</small><b>{p.baggage || '—'}</b></div>
             <div><small>Cabin</small><b>{p.cabin}</b></div>
             <div><small>Ticket type</small><b>{p.ticketType || '—'}</b></div>
-            <div><small>Booked for</small><b>{p.bookedFor}</b></div>
+            {p.bookedFor && p.bookedFor.trim().toLowerCase() !== 'walk-in customer' && (
+              <div><small>Booked for</small><b>{p.bookedFor}</b></div>
+            )}
             {p.remarks ? <div><small>Remarks</small><b>{p.remarks}</b></div> : null}
           </div>
 

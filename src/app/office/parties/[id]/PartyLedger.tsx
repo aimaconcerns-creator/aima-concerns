@@ -45,6 +45,41 @@ const isAvailable = (h: any) => {
 }
 
 const css = `
+
+.pl-overview{max-width:1200px;margin:0 auto 24px;color:#12335f}
+.pl-overview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pl-overview-kicker{font-size:10px;font-weight:800;letter-spacing:.15em;color:#2f7f7a;text-transform:uppercase}
+.pl-overview-name{font-size:24px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}
+.pl-overview-status{border-radius:30px;padding:8px 14px;font-size:12px;font-weight:700;background:#fff3df;color:#92540e}
+.pl-overview-status.settled{background:#e5f5ed;color:#16734d}
+.pl-overview-status.empty{background:#e8edf3;color:#53657a}
+.pl-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pl-summary-tile{min-width:0;background:#fff;border:1px solid #e3e9f1;border-radius:16px;padding:18px;box-shadow:0 4px 18px rgba(18,51,95,.06);transition:transform .2s,box-shadow .2s}
+.pl-summary-tile:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(18,51,95,.1)}
+.pl-summary-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:16px}
+.pl-summary-label{font-size:10px;font-weight:800;letter-spacing:.06em;color:#64758a;text-transform:uppercase}
+.pl-summary-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:#e8f5f2;color:#2f7f7a}
+.pl-summary-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pl-summary-amount{font-size:clamp(19px,2vw,28px);font-weight:800;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pl-summary-amount small{font-size:11px;font-weight:600;letter-spacing:0;margin-right:5px}
+.pl-summary-caption{font-size:11px;color:#64758a;margin-top:8px}
+.pl-summary-tile.received .pl-summary-amount{color:#16865b}
+.pl-summary-tile.balance{background:linear-gradient(135deg,#12335f,#235779);border-color:transparent;color:#fff}
+.pl-summary-tile.balance .pl-summary-label,.pl-summary-tile.balance .pl-summary-caption{color:#d0e0ef}
+.pl-summary-tile.balance .pl-summary-icon{background:rgba(255,255,255,.15);color:#fff}
+.pl-summary-progress{margin-top:14px;background:#fff;border:1px solid #e3e9f1;border-radius:14px;padding:16px 20px}
+.pl-summary-progress-head,.pl-summary-progress-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-summary-progress-head{font-size:13px;font-weight:700}
+.pl-summary-progress-head strong{font-size:18px;color:#2f7f7a}
+.pl-summary-track{height:9px;background:#e7edf3;border-radius:30px;overflow:hidden;margin:12px 0}
+.pl-summary-fill{height:100%;background:linear-gradient(90deg,#2f7f7a,#52b6a5);border-radius:30px;transform-origin:left;animation:plSummaryGrow .65s ease-out both;transition:width .3s}
+.pl-summary-progress-foot{font-size:11px;color:#64758a}
+@keyframes plSummaryGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(max-width:1000px){.pl-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.pl-summary-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pl-summary-fill{animation:none;transition:none}.pl-summary-tile{transition:none}}
+@media print{.pl-overview{display:none!important}}
+
 .pl-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .pl-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end}
@@ -91,6 +126,19 @@ table.pt tr.er td{background:#f4f7fb}
 
 export default function PartyLedger(props: Props) {
   const { party, rows, received, remaining, preparedBy, today, todayLabel } = props
+
+  const totalDebit = rows.reduce((sum, row) => sum + row.debit, 0)
+  const passengerCount = rows.filter(row => row.kind === 'passenger').length
+  const progress = totalDebit > 0 ? Math.max(0, Math.min(100, received / totalDebit * 100)) : 0
+  const status = rows.length === 0 ? 'No entries' : remaining < 0 ? 'Advance received' : remaining === 0 ? 'Fully paid' : received > 0 ? 'Payment pending' : 'Unpaid'
+  const statusClass = rows.length === 0 ? 'empty' : remaining <= 0 ? 'settled' : ''
+  const summaryTiles = [
+    { label: 'Total debit', amount: totalDebit, currency: true, caption: 'Passenger charges and manual debits', type: '', icon: <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M15 15h3"/></> },
+    { label: 'Total received', amount: received, currency: true, caption: 'Total ledger credits', type: 'received', icon: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></> },
+    { label: remaining < 0 ? 'Advance balance' : 'Outstanding balance', amount: Math.abs(remaining), currency: true, caption: remaining < 0 ? 'Credit available to party' : 'Amount remaining to collect', type: 'balance', icon: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></> },
+    { label: 'Total passengers', amount: passengerCount, currency: false, caption: 'Passenger entries in ledger', type: '', icon: <><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/></> },
+  ]
+
   const router = useRouter()
   const supabase = createClient()
 
@@ -292,6 +340,38 @@ export default function PartyLedger(props: Props) {
           <PrintButton label="Print ledger" />
         </div>
       </div>
+
+      <section className="pl-overview no-print" aria-label="Party account summary">
+        <div className="pl-overview-head">
+          <div>
+            <div className="pl-overview-kicker">Party account overview</div>
+            <div className="pl-overview-name">{party.name}</div>
+          </div>
+          <span className={`pl-overview-status ${statusClass}`}>{status}</span>
+        </div>
+        <div className="pl-summary-grid">
+          {summaryTiles.map(tile => (
+            <div className={`pl-summary-tile ${tile.type}`} key={tile.label}>
+              <div className="pl-summary-top">
+                <span className="pl-summary-label">{tile.label}</span>
+                <span className="pl-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{tile.icon}</svg></span>
+              </div>
+              <div className="pl-summary-amount">{tile.currency && <small>PKR</small>}{n0(tile.amount)}</div>
+              <div className="pl-summary-caption">{tile.caption}</div>
+            </div>
+          ))}
+        </div>
+        <div className="pl-summary-progress">
+          <div className="pl-summary-progress-head"><span>Payment collection progress</span><strong>{totalDebit > 0 ? `${progress.toFixed(1)}%` : '—'}</strong></div>
+          <div className="pl-summary-track" role="progressbar" aria-label="Payment collection progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div className="pl-summary-fill" style={{ width: `${progress}%` }} />
+          </div>
+          <div className="pl-summary-progress-foot">
+            <span>PKR {n0(received)} received</span>
+            <span>{remaining < 0 ? `PKR ${n0(-remaining)} advance` : `PKR ${n0(remaining)} remaining`}</span>
+          </div>
+        </div>
+      </section>
 
       {msg && <div className={'msg no-print ' + (msg.ok ? 'ok' : 'bad')}>{msg.text}</div>}
 

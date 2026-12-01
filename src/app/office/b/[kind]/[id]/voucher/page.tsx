@@ -141,6 +141,30 @@ export default async function OfficeVoucher({
     const waRef = pnr ? `PNR ${pnr} (booking ${b.reference})` : `booking ${b.reference}`
 
     const route = t ? `${t.origin} → ${t.destination}${t.flight_number ? ' · ' + t.flight_number : ''}` : 'Flight ticket'
+    const ticketConfirmed =
+      b.status !== 'Cancelled' &&
+      b.status !== 'Expired' &&
+      (b.status === 'Paid' || b.payment_type === 'FOC')
+
+    const ticketStatus =
+      b.status === 'Cancelled' ? 'STATUS: CANCELLED' :
+      b.status === 'Expired' ? 'STATUS: EXPIRED' :
+      ticketConfirmed ? 'STATUS: CONFIRMED' :
+      'STATUS: UNCONFIRMED'
+
+    const ticketWarning = ticketConfirmed
+      ? ''
+      : 'THIS DOCUMENT IS NOT VALID FOR TRAVEL'
+
+    const ticketColor = ticketConfirmed ? '#167343' : '#b91c1c'
+    const ticketBg = ticketConfirmed ? '#e6f4ee' : '#fff1f1'
+
+    const ticketWhatsApp = [
+      `Aima Concerns ${waRef} — ${route}`,
+      ticketStatus,
+      ticketWarning,
+    ].filter(Boolean).join('\n')
+
     const passengers = (pax || []).map((p: any, i: number) => ({
       n: i + 1,
       name: `${p.title} ${p.given_name} ${p.surname}`,
@@ -160,13 +184,13 @@ export default async function OfficeVoucher({
           airlineName={a?.name || 'Airline'}
           airlineLogo={a?.logo_url || null}
           qr={qr}
-          statusTitle={statusTitle}
-          statusColor={color}
-          statusBg={bg}
-          statusTextFull={statusText}
-          statusTextHidden={statusTextHidden}
-          waFull={`Aima Concerns ${waRef} — ${route}. ${statusTitle}. ${statusText}`}
-          waHidden={`Aima Concerns ${waRef} — ${route}. ${statusTitle}. ${statusTextHidden}`}
+          statusTitle={ticketStatus}
+          statusColor={ticketColor}
+          statusBg={ticketBg}
+          statusTextFull={ticketWarning}
+          statusTextHidden={ticketWarning}
+          waFull={ticketWhatsApp}
+          waHidden={ticketWhatsApp}
           isFoc={b.payment_type === 'FOC'}
           passengers={passengers}
           legs={legs}

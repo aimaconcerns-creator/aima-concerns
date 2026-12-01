@@ -690,9 +690,38 @@ export default function TicketVoucher(p: Props) {
         </div>
 
         <div className="tv-body">
-          <div className="tv-status" style={{ background: p.statusBg, color: p.statusColor }}>
-            <div>{p.statusTitle}</div>
-            <p>{statusText}</p>
+          <div
+            className="tv-status"
+            style={{
+              background: p.statusBg,
+              color: p.statusColor,
+              display: 'block',
+              textAlign: 'center',
+              padding: statusText ? '20px 14px' : '12px 16px',
+              border: statusText
+                ? '2px solid ' + p.statusColor
+                : '1px solid #c5e5d2',
+              breakInside: 'avoid',
+            }}
+          >
+            <div style={{
+              fontSize: statusText ? 12 : 16,
+              fontWeight: 800,
+              letterSpacing: '.08em',
+            }}>
+              {p.statusTitle}
+            </div>
+            {statusText && (
+              <p style={{
+                fontSize: 24,
+                fontWeight: 900,
+                lineHeight: 1.3,
+                letterSpacing: '.02em',
+                marginTop: 8,
+              }}>
+                {statusText}
+              </p>
+            )}
           </div>
 
           <div className="tv-sec">Flights</div>

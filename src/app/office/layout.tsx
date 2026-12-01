@@ -1,11 +1,10 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/server'
 import OfficeLogoutButton from './OfficeLogoutButton'
 import PageTransition from "./PageTransition"
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] })
 
 export default async function OfficeLayout({
   children,

@@ -3,10 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/client'
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] })
 
 const PRESET_AMOUNTS = [10000, 25000, 50000]
 const WHATSAPP_NUMBER = '923327869765'

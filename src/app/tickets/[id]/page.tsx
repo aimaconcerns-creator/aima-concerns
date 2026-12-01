@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/server'
 import SiteHeader from '@/components/SiteHeader'
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] })
 
 const clock = (s: string) => s.slice(11, 16)
 

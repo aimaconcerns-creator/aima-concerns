@@ -2,10 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/client'
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700'] })
 
 export default function AdminLoginPage() {
   const router = useRouter()

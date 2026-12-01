@@ -2,11 +2,10 @@ import { notFound, redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import QRCode from 'qrcode'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/server'
 import PrintButton from '@/app/dashboard/bookings/[id]/voucher/PrintButton'
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] })
 
 // Fixed cabin class shown on every flight voucher
 const CABIN = 'Economy'

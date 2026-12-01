@@ -3,11 +3,10 @@ import { headers } from 'next/headers'
 import Image from 'next/image'
 import Link from 'next/link'
 import QRCode from 'qrcode'
-import { Montserrat } from 'next/font/google'
+import { montserrat } from '@/lib/local-montserrat'
 import { createClient } from '@/utils/supabase/server'
 import PrintButton from './PrintButton'
 
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] })
 
 // EDIT THESE: your real contact details
 const COMPANY = {

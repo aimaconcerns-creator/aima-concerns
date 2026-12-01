@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import PrintButton from '@/app/office/PrintButton'
 
@@ -54,73 +54,599 @@ type Props = {
 
 const money = (n: number) => 'PKR ' + Number(n || 0).toLocaleString('en-US')
 
-const css = `
-.tv-wrap, .tv-wrap * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.tv-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
-.tv-hide { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid #d5dde8; border-radius: 9px; background: #fff; font-size: 13.5px; font-weight: 700; color: #12335f; cursor: pointer; }
-.tv-hide.on { background: #fff4de; border-color: #f0dca8; color: #8a6414; }
-.tv-hide input { width: 17px; height: 17px; accent-color: #d9a441; }
-.tv-wrap { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #e3e9f1; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 22px rgba(18,51,95,.08); color: #12335f; }
-.tv-head { background: linear-gradient(135deg, #0d3b47, #2f7f7a); color: #fff; padding: 20px 26px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-bottom: 4px solid #d9a441; }
-.tv-air { display: flex; align-items: center; gap: 14px; }
-.tv-logo { width: 62px; height: 62px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 6px; flex-shrink: 0; }
-.tv-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.tv-air b { display: block; font-size: 19px; font-weight: 800; }
-.tv-air span { display: block; font-size: 10.5px; letter-spacing: .22em; color: #f3d9a4; font-weight: 700; margin-top: 4px; }
-.tv-ref { display: flex; align-items: center; gap: 14px; text-align: right; }
-.tv-ref small { display: block; font-size: 10px; letter-spacing: .2em; color: #f3d9a4; font-weight: 700; }
-.tv-ref b { display: block; font-size: 30px; letter-spacing: .1em; margin-top: 3px; }
-.tv-code { display: block; font-size: 11px; letter-spacing: .12em; color: #f3d9a4; font-style: normal; font-weight: 700; margin-top: 4px; }
-.tv-qr { background: #fff; padding: 4px; border-radius: 8px; line-height: 0; }
-.tv-qr img { width: 84px; height: 84px; }
-.tv-body { padding: 6px 26px 22px; }
-.tv-status { margin: 18px 0 6px; padding: 12px 16px; border-radius: 10px; font-weight: 700; }
-.tv-status div { font-size: 12px; letter-spacing: .08em; }
-.tv-status p { margin: 4px 0 0; font-size: 13.5px; font-weight: 600; }
-.tv-sec { margin: 20px 0 10px; color: #b9791a; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 1px solid #e6edf3; }
-.tv-scroll { overflow-x: auto; }
-table.tv-t { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.tv-t th { text-align: left; background: #f0f5f8; color: #12335f; padding: 9px 10px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
-table.tv-t td { padding: 9px 10px; border-top: 1px solid #eef2f5; color: #3c4a5c; }
-table.tv-t tr { break-inside: avoid; }
-table.tv-t .r { text-align: right; white-space: nowrap; }
-.tv-leg { border: 1px solid #e3e9f1; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; break-inside: avoid; }
-.tv-legtop { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.tv-lab { font-size: 11.5px; font-weight: 800; color: #2f7f7a; letter-spacing: .1em; }
-.tv-date { font-size: 12.5px; font-weight: 700; color: #12335f; }
-.tv-legrow { display: flex; align-items: center; gap: 16px; }
-.tv-time { margin: 0; font-size: 28px; font-weight: 800; color: #12335f; line-height: 1.1; }
-.tv-city { margin: 3px 0 0; font-size: 13.5px; font-weight: 700; color: #12335f; text-transform: uppercase; }
-.tv-sub { margin: 3px 0 0; font-size: 11.5px; color: #6b7c93; font-weight: 600; }
-.tv-mid { flex: 1; text-align: center; font-size: 12px; color: #6b7c93; font-weight: 600; }
-.tv-line { height: 2px; background: #c9d3dc; margin: 0 0 6px; position: relative; }
-.tv-line i { position: absolute; right: 0; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #d9a441; }
-.tv-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
-.tv-kv small { display: block; font-size: 10.5px; font-weight: 700; color: #6b7c93; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; }
-.tv-kv b { font-size: 14px; color: #12335f; overflow-wrap: anywhere; }
-.tv-tot { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-.tv-tot div { flex: 1; min-width: 150px; background: #f0f5f8; border-radius: 10px; padding: 11px 14px; }
-.tv-tot small { display: block; font-size: 10.5px; font-weight: 700; color: #6b7c93; letter-spacing: .06em; text-transform: uppercase; }
-.tv-tot b { font-size: 16px; }
-.tv-foot { border-top: 1px solid #e3e9f1; background: #fbfcfe; padding: 14px 26px; font-size: 11.5px; color: #6b7c93; line-height: 1.7; text-align: center; }
-.tv-foot b { color: #12335f; }
-@page { size: A4 portrait; margin: 0; }
-@media print {
-  .tv-page { padding: 8mm; }
-  .tv-wrap { box-shadow: none; border: 1px solid #999; border-radius: 0; }
+const airlineThemes: Record<string, [string, string]> = {
+  airarabia: ['#c91835', '#ec4962'],
+  airblue: ['#252b80', '#6670bf'],
+  airsial: ['#167343', '#b89a5c'],
+  azerbaijanairlines: ['#006b9d', '#55b7d8'],
+  emirates: ['#c8102e', '#ec596d'],
+  etihadairways: ['#80652f', '#c9b079'],
+  flydubai: ['#006da9', '#f58220'],
+  flynas: ['#007e7b', '#38c7bf'],
+  iranair: ['#20285d', '#6276af'],
+  iranairtour: ['#192f60', '#7189bb'],
+  iraqiairways: ['#17551d', '#72a66d'],
+  jazeeraairways: ['#006da8', '#64b9e8'],
+  mahanair: ['#00534e', '#4c9d92'],
+  pia: ['#004b35', '#68a383'],
+  qatarairways: ['#750d37', '#b3678c'],
+  salamair: ['#007991', '#a4c639'],
+  saudiairline: ['#006b45', '#b9a068'],
+  saudia: ['#006b45', '#b9a068'],
+  tabanair: ['#203d85', '#f7941d'],
+  turkishairlines: ['#b91026', '#e75261'],
 }
-@media (max-width: 560px) {
-  .tv-legrow { gap: 8px; }
-  .tv-time { font-size: 22px; }
+
+const terms = [
+  [
+    'Non-Refundable Tickets',
+    'All tickets issued under the non-refundable fare policy are non-refundable in case of voluntary cancellation, no-show or failure to travel, except where required by applicable law or airline obligations.'
+  ],
+  [
+    'Agency Responsibility',
+    'AIMA Concerns acts solely as a ticketing and reservation intermediary between passengers and airlines. The agency does not operate, manage or control any airline, aircraft or flight operations.'
+  ],
+  [
+    'Flight Delays & Cancellations',
+    'AIMA Concerns shall not be held responsible for flight delays, cancellations, rescheduling, route changes, overbooking or any other operational decisions made by the airline. Any resulting claims shall be directed to the responsible airline, as applicable.'
+  ],
+  [
+    'Travel Documents & Immigration',
+    'Passengers are responsible for ensuring that their passports, visas, transit permits and other travel documents are valid. AIMA Concerns shall not be responsible for denied boarding, immigration refusal, detention or deportation arising from circumstances beyond its control.'
+  ],
+  [
+    'Passenger Information',
+    'Passengers must carefully verify their names, passport details, travel dates and flight itineraries before ticket issuance. Any corrections requested after issuance shall be subject to airline approval and applicable charges.'
+  ],
+  [
+    'Date Changes & Rebooking',
+    'Any changes to confirmed reservations are subject to airline fare conditions, seat availability, fare differences, applicable penalties and agency service charges disclosed to the customer.'
+  ],
+  [
+    'Baggage Policy',
+    'Baggage allowances are determined by the respective airline. AIMA Concerns shall not be responsible for lost, damaged or delayed baggage, excess baggage charges or restrictions imposed by the airline.'
+  ],
+  [
+    'Airport Reporting',
+    'Passengers are advised to report at the airport at least three hours before international flight departure. Failure to comply with airline check-in and boarding deadlines may result in cancellation of the reservation without entitlement to a refund, subject to applicable rights.'
+  ],
+  [
+    'Unforeseen Circumstances',
+    'AIMA Concerns shall not be responsible for disruptions arising from political unrest, war, natural disasters, adverse weather, airspace closures, government restrictions or other circumstances beyond the agency\'s reasonable control.'
+  ],
+  [
+    'Limitation of Liability',
+    'To the extent permitted by applicable law, AIMA Concerns shall not be liable for any direct or indirect losses, additional accommodation expenses, missed connections or other consequences resulting from airline operations or circumstances beyond its control.'
+  ],
+  [
+    'Acceptance of Terms',
+    'By confirming a reservation and making payment, the customer acknowledges and accepts the terms and conditions communicated before booking, together with the applicable airline fare rules. Nothing in these terms excludes mandatory legal rights or liabilities.'
+  ],
+]
+
+const css = `
+.tv-wrap,.tv-wrap *{
+  box-sizing:border-box;
+  -webkit-print-color-adjust:exact;
+  print-color-adjust:exact;
+}
+.tv-bar{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin-bottom:24px;
+}
+.tv-hide{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 16px;
+  border:1px solid #d5dde8;
+  border-radius:9px;
+  background:#fff;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+}
+.tv-hide.on{
+  background:#f1f5f9;
+}
+.tv-hide input{
+  width:17px;
+  height:17px;
+}
+.tv-wrap{
+  max-width:880px;
+  margin:0 auto;
+  background:white;
+  border:1px solid #e2e8f0;
+  border-top:6px solid var(--tv-accent);
+  border-radius:6px;
+  box-shadow:0 14px 50px rgba(15,23,42,.08);
+  color:#172033;
+  font-variant-numeric:tabular-nums;
+}
+.tv-head{
+  padding:30px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:24px;
+  flex-wrap:wrap;
+  border-bottom:1px solid #e2e8f0;
+}
+.tv-air{
+  display:flex;
+  align-items:center;
+  gap:18px;
+}
+.tv-logo{
+  width:90px;
+  height:76px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+.tv-logo img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+.tv-air b{
+  display:block;
+  font-size:24px;
+  font-weight:800;
+  color:var(--tv-accent);
+  letter-spacing:-.04em;
+}
+.tv-air span{
+  display:block;
+  font-size:10px;
+  font-weight:700;
+  color:#64748b;
+  letter-spacing:.15em;
+  margin-top:6px;
+}
+.tv-ref{
+  display:flex;
+  align-items:center;
+  gap:20px;
+  text-align:right;
+}
+.tv-ref small{
+  display:block;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.12em;
+  color:#64748b;
+}
+.tv-ref b{
+  display:block;
+  font-size:32px;
+  font-weight:800;
+  letter-spacing:.08em;
+  color:var(--tv-accent);
+  margin-top:3px;
+}
+.tv-code{
+  display:block;
+  font-size:11px;
+  font-weight:600;
+  font-style:normal;
+  color:#64748b;
+  margin-top:3px;
+}
+.tv-qr{
+  padding:5px;
+  background:#fff;
+  border:1px solid #e2e8f0;
+  line-height:0;
+}
+.tv-qr img{
+  width:76px;
+  height:76px;
+}
+.tv-body{
+  padding:8px 30px 26px;
+}
+.tv-status{
+  margin:18px 0;
+  padding:12px 16px;
+  border-radius:5px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 18px;
+}
+.tv-status div{
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+.tv-status p{
+  margin:0;
+  font-size:12px;
+  font-weight:600;
+}
+.tv-sec{
+  margin:26px 0 13px;
+  color:var(--tv-accent);
+  font-size:14px;
+  font-weight:800;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  border-bottom:1px solid #e2e8f0;
+  padding-bottom:9px;
+  break-after:avoid;
+}
+.tv-leg{
+  border:1px solid #e2e8f0;
+  border-radius:8px;
+  overflow:hidden;
+  margin-bottom:14px;
+  break-inside:avoid;
+}
+.tv-legtop{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  background:#f8fafc;
+  padding:13px 20px;
+  border-bottom:1px solid #e2e8f0;
+}
+.tv-lab{
+  color:var(--tv-accent);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.06em;
+}
+.tv-date{
+  color:#475569;
+  font-size:12px;
+  font-weight:700;
+}
+.tv-legrow{
+  background:var(--tv-accent);
+  border-bottom:4px solid var(--tv-secondary);
+  color:white;
+  padding:28px 22px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(60px,.8fr) minmax(0,1fr);
+  align-items:center;
+  gap:20px;
+}
+.tv-time{
+  margin:0;
+  font-size:clamp(25px,4vw,40px);
+  font-weight:800;
+  color:white;
+  letter-spacing:-.05em;
+  line-height:1.15;
+}
+.tv-city{
+  margin:8px 0 0;
+  font-size:15px;
+  font-weight:700;
+  text-transform:uppercase;
+  color:white;
+  overflow-wrap:anywhere;
+}
+.tv-sub{
+  margin:5px 0 0;
+  font-size:11px;
+  color:white;
+  opacity:.85;
+}
+.tv-mid{
+  text-align:center;
+  color:white;
+  font-size:11px;
+}
+.tv-line{
+  height:1px;
+  border-top:1px dashed rgba(255,255,255,.65);
+  position:relative;
+  margin:0 0 16px;
+}
+.tv-line:before{
+  content:'';
+  position:absolute;
+  left:0;
+  top:-4px;
+  width:7px;
+  height:7px;
+  background:white;
+  border-radius:50%;
+}
+.tv-line:after{
+  content:'✈';
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  background:var(--tv-accent);
+  color:white;
+  font-size:24px;
+  padding:0 10px;
+}
+.tv-line i{
+  position:absolute;
+  right:0;
+  top:-4px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:white;
+}
+.tv-scroll{
+  overflow-x:auto;
+}
+table.tv-t{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+table.tv-t th{
+  text-align:left;
+  background:#f1f5f9;
+  color:#475569;
+  font-size:10px;
+  font-weight:800;
+  padding:12px 10px;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+table.tv-t td{
+  padding:13px 10px;
+  border-bottom:1px solid #e2e8f0;
+  color:#334155;
+}
+table.tv-t tr{
+  break-inside:avoid;
+}
+table.tv-t .r{
+  text-align:right;
+  white-space:nowrap;
+}
+.tv-kv{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:18px;
+  padding:15px 0;
+}
+.tv-kv small{
+  display:block;
+  color:#64748b;
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  margin-bottom:7px;
+}
+.tv-kv b{
+  font-size:13px;
+  color:#172033;
+  overflow-wrap:anywhere;
+}
+.tv-tot{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  border:1px solid #e2e8f0;
+  border-left:4px solid var(--tv-accent);
+  border-radius:4px;
+  margin-top:20px;
+  background:#f8fafc;
+  break-inside:avoid;
+}
+.tv-tot div{
+  padding:18px 15px;
+}
+.tv-tot div+div{
+  border-left:1px solid #e2e8f0;
+}
+.tv-tot small{
+  display:block;
+  font-size:10px;
+  font-weight:700;
+  color:#64748b;
+  text-transform:uppercase;
+  margin-bottom:7px;
+}
+.tv-tot b{
+  font-size:18px;
+  font-weight:800;
+  color:var(--tv-accent);
+  overflow-wrap:anywhere;
+}
+.tv-terms{
+  margin-top:30px;
+  padding-top:15px;
+  border-top:2px solid var(--tv-accent);
+}
+.tv-terms h3{
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:.08em;
+  margin:0 0 12px;
+  color:var(--tv-accent);
+  break-after:avoid;
+}
+.tv-terms ol{
+  margin:0;
+  padding-left:17px;
+  columns:2;
+  column-gap:28px;
+}
+.tv-terms li{
+  font-size:10px;
+  line-height:1.65;
+  color:#475569;
+  margin-bottom:9px;
+  padding-left:3px;
+  break-inside:avoid;
+}
+.tv-terms strong{
+  color:#172033;
+}
+.tv-foot{
+  border-top:1px solid #e2e8f0;
+  border-bottom:5px solid var(--tv-accent);
+  padding:22px 30px;
+  background:#f8fafc;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  flex-wrap:wrap;
+  font-size:11px;
+  color:#64748b;
+  line-height:1.65;
+  break-inside:avoid;
+}
+.tv-foot b{
+  color:var(--tv-accent);
+}
+.tv-issuer small{
+  display:block;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.15em;
+  margin-bottom:3px;
+}
+.tv-issuer b{
+  display:block;
+  font-size:17px;
+  font-weight:800;
+}
+.tv-contact{
+  text-align:right;
+}
+@media(max-width:600px){
+  .tv-head,.tv-body{
+    padding:18px;
+  }
+  .tv-legrow{
+    padding:20px 12px;
+    gap:8px;
+  }
+  .tv-city{
+    font-size:12px;
+  }
+  .tv-kv{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .tv-tot{
+    grid-template-columns:1fr;
+  }
+  .tv-tot div+div{
+    border-left:none;
+    border-top:1px solid #e2e8f0;
+  }
+  .tv-terms ol{
+    columns:1;
+  }
+  .tv-contact{
+    text-align:left;
+  }
+}
+@page{
+  size:A4 portrait;
+  margin:9mm;
+}
+@media print{
+  .no-print{
+    display:none!important;
+  }
+  .tv-page{
+    padding:0!important;
+  }
+  .tv-wrap{
+    width:100%;
+    max-width:none;
+    margin:0;
+    border-radius:0;
+    box-shadow:none;
+    border-left:none;
+    border-right:none;
+  }
+  .tv-head{
+    padding:14px 12px;
+    gap:12px;
+  }
+  .tv-logo{
+    width:68px;
+    height:58px;
+  }
+  .tv-air b{
+    font-size:20px;
+  }
+  .tv-body{
+    padding:4px 12px 12px;
+  }
+  .tv-legrow{
+    padding:18px;
+  }
+  .tv-time{
+    font-size:28px;
+  }
+  .tv-sec{
+    margin:18px 0 8px;
+  }
+  .tv-scroll{
+    overflow:visible;
+  }
+  table.tv-t{
+    font-size:10px;
+  }
+  table.tv-t th,table.tv-t td{
+    padding:7px 6px;
+  }
+  thead{
+    display:table-header-group;
+  }
+  .tv-kv{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    padding:6px 0;
+  }
+  .tv-tot{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .tv-tot div{
+    padding:10px;
+  }
+  .tv-terms{
+    margin-top:18px;
+  }
+  .tv-terms ol{
+    columns:2;
+  }
+  .tv-terms li{
+    font-size:9px;
+    line-height:1.5;
+    margin-bottom:6px;
+  }
+  .tv-foot{
+    padding:12px;
+    font-size:10px;
+  }
 }
 `
 
 export default function TicketVoucher(p: Props) {
   const [hide, setHide] = useState(false)
+  const airlineKey = p.airlineName.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const theme = airlineThemes[airlineKey] || ['#243b53', '#8ba4bf']
+  const voucherStyle = {
+    '--tv-accent': theme[0],
+    '--tv-secondary': theme[1],
+  } as CSSProperties
 
   const statusText = hide ? p.statusTextHidden : p.statusTextFull
   const wa = 'https://wa.me/?text=' + encodeURIComponent(hide ? p.waHidden : p.waFull)
-  const fareCell = (n: number) => (p.isFoc ? 'FOC' : money(n))
 
   return (
     <div className="tv-page">
@@ -142,11 +668,11 @@ export default function TicketVoucher(p: Props) {
         </p>
       )}
 
-      <div className="tv-wrap">
+      <div className="tv-wrap" style={voucherStyle}>
         <div className="tv-head">
           <div className="tv-air">
             {p.airlineLogo ? (
-              <div className="tv-logo"><img src={p.airlineLogo} alt="" /></div>
+              <div className="tv-logo"><img src={p.airlineLogo} alt={p.airlineName + " logo"} /></div>
             ) : null}
             <div>
               <b>{p.airlineName}</b>
@@ -167,34 +693,6 @@ export default function TicketVoucher(p: Props) {
           <div className="tv-status" style={{ background: p.statusBg, color: p.statusColor }}>
             <div>{p.statusTitle}</div>
             <p>{statusText}</p>
-          </div>
-
-          <div className="tv-sec">Passengers</div>
-          <div className="tv-scroll">
-            <table className="tv-t">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Date of birth</th>
-                  <th>Passport</th>
-                  {!hide && <th className="r">Fare (PKR)</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {p.passengers.map((x) => (
-                  <tr key={x.n}>
-                    <td>{x.n}</td>
-                    <td><b style={{ color: '#12335f', textTransform: 'uppercase' }}>{x.name}</b></td>
-                    <td>{x.type}</td>
-                    <td>{x.dob}</td>
-                    <td>{x.passport}</td>
-                    {!hide && <td className="r">{p.isFoc ? 'FOC' : Number(x.fare || 0).toLocaleString('en-US')}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
 
           <div className="tv-sec">Flights</div>
@@ -223,6 +721,34 @@ export default function TicketVoucher(p: Props) {
             </div>
           ))}
 
+          <div className="tv-sec">Passengers</div>
+          <div className="tv-scroll">
+            <table className="tv-t">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Date of birth</th>
+                  <th>Passport</th>
+                  {!hide && <th className="r">Fare (PKR)</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {p.passengers.map((x) => (
+                  <tr key={x.n}>
+                    <td>{x.n}</td>
+                    <td><b style={{ color: '#172033', textTransform: 'uppercase' }}>{x.name}</b></td>
+                    <td>{x.type}</td>
+                    <td>{x.dob}</td>
+                    <td>{x.passport}</td>
+                    {!hide && <td className="r">{p.isFoc ? 'FOC' : Number(x.fare || 0).toLocaleString('en-US')}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
           <div className="tv-sec">Travel details</div>
           <div className="tv-kv">
             <div><small>Baggage</small><b>{p.baggage || '—'}</b></div>
@@ -241,11 +767,31 @@ export default function TicketVoucher(p: Props) {
           )}
         </div>
 
+        <div style={{ padding: '0 12px 20px' }}>
+          <section className="tv-terms" style={{ marginLeft: 18, marginRight: 18 }}>
+            <h3>TERMS &amp; CONDITIONS</h3>
+            <ol>
+              {terms.map(([heading, text]) => (
+                <li key={heading}>
+                  <strong>{heading}:</strong> {text}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
         <div className="tv-foot">
-          <b>AIMA CONCERNS</b> Travel &amp; Tours · Est. 1999<br />
-          Office 102 &amp; 103, Eden Heights, Jail Road, Lahore<br />
-          +92 322 4631622 · +92 332 7869765 · aimaconcerns@gmail.com · aimaconcerns.com<br />
-          Please carry this ticket and your passport. Passports must be valid as required for the destination.
+          <div className="tv-issuer">
+            <small>ISSUED BY</small>
+            <b>AIMA CONCERNS</b>
+            Travel &amp; Tours · Est. 1999
+          </div>
+          <div className="tv-contact">
+            Office 102 &amp; 103, Eden Heights, Jail Road, Lahore<br />
+            +92 322 4631622 · +92 332 7869765<br />
+            aimaconcerns@gmail.com<br />
+            <b>www.aimaconcerns.com</b>
+          </div>
         </div>
       </div>
     </div>

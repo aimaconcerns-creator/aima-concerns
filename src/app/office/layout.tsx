@@ -31,6 +31,7 @@ export default async function OfficeLayout({
   const navItems = [
     { href: '/office', label: 'Home' },
     { href: '/office/booking', label: 'Offline Booking' },
+    { href: '/office/hotel-vouchers', label: 'Hotel Reservations' },
     { href: '/office/manifests', label: 'Manifests' },
     { href: '/office/accounts', label: 'Accounts & Finance' },
     { href: '/office/visa', label: 'Visa' },

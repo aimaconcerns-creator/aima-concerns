@@ -138,7 +138,7 @@ export default async function OfficeHome() {
 
   return (
     <div>
-      <style>{officeCss}{`
+      <style>{officeCss + `
         .hero {
           background: linear-gradient(135deg, #0d3b47 0%, #2f7f7a 55%, #5FAE8C 100%);
           border-radius: 18px; padding: 38px 40px; color: #fff; position: relative; overflow: hidden;

@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { createClient } from '@/utils/supabase/server'
+import { getStaffSession } from '@/lib/dashboard-staff-session'
+import { redirect } from 'next/navigation'
 import { officeCss, pktShort, timeLeft } from './lib'
 import NoticeBoard from './NoticeBoard'
 
@@ -15,27 +16,42 @@ type Hold = {
 }
 
 export default async function OfficeHome() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const { data: staff } = await supabase
-    .from('staff')
-    .select('full_name')
-    .eq('id', user!.id)
-    .single()
+  const started = Date.now()
+
+  const { supabase, user, staff } =
+    await getStaffSession()
+
+  if (!user) redirect('/admin-login')
+
+  if (!staff || !['Super Admin', 'Office'].includes(staff.role)) {
+    redirect('/dashboard')
+  }
+
+  const expiryStarted = Date.now()
 
   await supabase.rpc('expire_stale_bookings')
+
+  console.info(
+    '[Office] Booking expiry:',
+    Date.now() - expiryStarted,
+    'ms'
+  )
   const nowIso = new Date().toISOString()
 
-  const { data: pb } = await supabase
-    .from('bookings')
-    .select('id, reference, package_id, seats_held, infant_count, expires_at, remarks')
-    .eq('status', 'Unpaid')
-    .gt('expires_at', nowIso)
-  const { data: tb } = await supabase
-    .from('ticket_bookings')
-    .select('id, reference, ticket_id, seats_held, infant_count, expires_at, remarks')
-    .eq('status', 'Unpaid')
-    .gt('expires_at', nowIso)
+  const [{ data: pb }, { data: tb }] =
+    await Promise.all([
+      supabase
+        .from('bookings')
+        .select('id, reference, package_id, seats_held, infant_count, expires_at, remarks')
+        .eq('status', 'Unpaid')
+        .gt('expires_at', nowIso),
+
+      supabase
+        .from('ticket_bookings')
+        .select('id, reference, ticket_id, seats_held, infant_count, expires_at, remarks')
+        .eq('status', 'Unpaid')
+        .gt('expires_at', nowIso),
+    ])
 
   const pbList: any[] = pb || []
   const tbList: any[] = tb || []
@@ -45,36 +61,71 @@ export default async function OfficeHome() {
   const pkgName = new Map<string, string>()
   const tktName = new Map<string, string>()
 
-  if (pkgIds.length) {
-    const { data } = await supabase.from('packages').select('id, name').in('id', pkgIds)
-    ;(data || []).forEach((p: any) => pkgName.set(p.id, p.name))
-  }
-  if (tktIds.length) {
-    const { data } = await supabase.from('tickets').select('id, origin, destination, flight_number').in('id', tktIds)
-    ;(data || []).forEach((t: any) => tktName.set(t.id, `${t.origin} → ${t.destination} · ${t.flight_number}`))
-  }
+  const [packagesResult, ticketsResult, packagePax, ticketPax] =
+    await Promise.all([
+      pkgIds.length
+        ? supabase.from('packages')
+            .select('id, name')
+            .in('id', pkgIds)
+        : Promise.resolve({ data: [] }),
+
+      tktIds.length
+        ? supabase.from('tickets')
+            .select('id, origin, destination, flight_number')
+            .in('id', tktIds)
+        : Promise.resolve({ data: [] }),
+
+      pbList.length
+        ? supabase.from('booking_passengers')
+            .select('booking_id, title, given_name, surname, created_at')
+            .in('booking_id', pbList.map((x) => x.id))
+            .order('created_at')
+        : Promise.resolve({ data: [] }),
+
+      tbList.length
+        ? supabase.from('ticket_booking_passengers')
+            .select('ticket_booking_id, title, given_name, surname, created_at')
+            .in('ticket_booking_id', tbList.map((x) => x.id))
+            .order('created_at')
+        : Promise.resolve({ data: [] }),
+    ])
+
+  ;(packagesResult.data || []).forEach((p: any) => {
+    pkgName.set(p.id, p.name)
+  })
+
+  ;(ticketsResult.data || []).forEach((t: any) => {
+    tktName.set(
+      t.id,
+      `${t.origin} → ${t.destination} · ${t.flight_number}`
+    )
+  })
 
   const lead = new Map<string, string>()
-  if (pbList.length) {
-    const { data } = await supabase
-      .from('booking_passengers')
-      .select('booking_id, title, given_name, surname, created_at')
-      .in('booking_id', pbList.map((x) => x.id))
-      .order('created_at')
-    ;(data || []).forEach((p: any) => {
-      if (!lead.has(p.booking_id)) lead.set(p.booking_id, `${p.title} ${p.given_name} ${p.surname}`)
-    })
-  }
-  if (tbList.length) {
-    const { data } = await supabase
-      .from('ticket_booking_passengers')
-      .select('ticket_booking_id, title, given_name, surname, created_at')
-      .in('ticket_booking_id', tbList.map((x) => x.id))
-      .order('created_at')
-    ;(data || []).forEach((p: any) => {
-      if (!lead.has(p.ticket_booking_id)) lead.set(p.ticket_booking_id, `${p.title} ${p.given_name} ${p.surname}`)
-    })
-  }
+
+  ;(packagePax.data || []).forEach((p: any) => {
+    if (!lead.has(p.booking_id)) {
+      lead.set(
+        p.booking_id,
+        `${p.title} ${p.given_name} ${p.surname}`
+      )
+    }
+  })
+
+  ;(ticketPax.data || []).forEach((p: any) => {
+    if (!lead.has(p.ticket_booking_id)) {
+      lead.set(
+        p.ticket_booking_id,
+        `${p.title} ${p.given_name} ${p.surname}`
+      )
+    }
+  })
+
+  console.info(
+    '[Office] Dashboard data:',
+    Date.now() - started,
+    'ms'
+  )
 
   const holds: Hold[] = []
   pbList.forEach((b) =>

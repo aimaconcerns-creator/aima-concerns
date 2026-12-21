@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { montserrat } from '@/lib/local-montserrat'
-import { createClient } from '@/utils/supabase/server'
+import { getStaffSession } from '@/lib/dashboard-staff-session'
 import OfficeLogoutButton from './OfficeLogoutButton'
 import PageTransition from "./PageTransition"
 
@@ -11,18 +11,12 @@ export default async function OfficeLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, staff } =
+    await getStaffSession()
 
   if (!user) {
     redirect('/admin-login')
   }
-
-  const { data: staff } = await supabase
-    .from('staff')
-    .select('*')
-    .eq('id', user.id)
-    .single()
 
   if (!staff || !['Super Admin', 'Office'].includes(staff.role)) {
     redirect('/dashboard')

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/utils/supabase/server'
+import { getStaffSession } from '@/lib/dashboard-staff-session'
 import AdminLogoutButton from './AdminLogoutButton'
 
 export default async function AdminLayout({
@@ -8,18 +8,12 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, staff } =
+    await getStaffSession()
 
   if (!user) {
     redirect('/admin-login')
   }
-
-  const { data: staff } = await supabase
-    .from('staff')
-    .select('*')
-    .eq('id', user.id)
-    .single()
 
   if (!staff) {
     redirect('/dashboard')

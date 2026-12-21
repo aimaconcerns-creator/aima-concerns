@@ -1,22 +1,42 @@
 import Link from 'next/link'
-import { createClient } from '@/utils/supabase/server'
+import { getStaffSession } from '@/lib/dashboard-staff-session'
+import { redirect } from 'next/navigation'
 import BookingSearchBar from './BookingSearchBar'
 
 export default async function AdminHomePage() {
-  const supabase = await createClient()
+  const started = Date.now()
 
-  const { count: customerCount } = await supabase
-    .from('csp')
-    .select('*', { count: 'exact', head: true })
+  const { supabase, user, staff } =
+    await getStaffSession()
 
-  const { count: pendingTopups } = await supabase
-    .from('topup_requests')
-    .select('*', { count: 'exact', head: true })
-    .eq('status', 'Pending Verification')
+  if (!user) redirect('/admin-login')
+  if (!staff) redirect('/dashboard')
+  if (staff.role !== 'Super Admin') redirect('/office')
 
-  const { data: wallets } = await supabase
-    .from('wallets')
-    .select('balance')
+  const [
+    { count: customerCount },
+    { count: pendingTopups },
+    { data: wallets },
+  ] = await Promise.all([
+    supabase
+      .from('csp')
+      .select('*', { count: 'exact', head: true }),
+
+    supabase
+      .from('topup_requests')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'Pending Verification'),
+
+    supabase
+      .from('wallets')
+      .select('balance'),
+  ])
+
+  console.info(
+    '[Admin] Dashboard data:',
+    Date.now() - started,
+    'ms'
+  )
 
   const totalBalance = wallets?.reduce((sum, w) => sum + Number(w.balance), 0) ?? 0
 

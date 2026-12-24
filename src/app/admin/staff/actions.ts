@@ -23,7 +23,7 @@ async function officeTarget(admin: ReturnType<typeof createAdminClient>, id: str
   return data
 }
 
-export async function createStaff(input: { fullName: string; email: string; password: string }): Promise<Result> {
+export async function createStaff(input: { fullName: string; email: string; password: string; role?: string }): Promise<Result> {
   try {
     const me = await currentSuperAdminId()
     if (!me) return { ok: false, message: 'Only the Super Admin can create staff logins.' }
@@ -32,6 +32,18 @@ export async function createStaff(input: { fullName: string; email: string; pass
     const fullName = (input.fullName || '').trim()
     const email = (input.email || '').trim().toLowerCase()
     const password = input.password || ''
+    const role = input.role ?? 'Office'
+
+    if (!['Office', 'Accounts Officer'].includes(role)) {
+      return { ok: false, message: 'Invalid staff role.' }
+    }
+
+    if (role === 'Accounts Officer') {
+      return {
+        ok: false,
+        message: 'Accounts Officer activation is awaiting database security configuration.'
+      }
+    }
 
     if (fullName.length < 2) return { ok: false, message: 'Type the staff member\'s full name.' }
     if (!EMAIL_RE.test(email)) return { ok: false, message: 'That email address does not look right.' }

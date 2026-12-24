@@ -66,6 +66,7 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
   const [pending, startTransition] = useTransition()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
+  const [role, setRole] = useState('Office')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
@@ -77,7 +78,7 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
     setCreated(null)
     const snapshot = { name: fullName.trim(), email: email.trim().toLowerCase(), password }
     startTransition(async () => {
-      const r = await createStaff({ fullName, email, password })
+      const r = await createStaff({ fullName, email, password, role })
       if (r.ok) {
         setCreated(snapshot)
         setFullName('')
@@ -122,8 +123,8 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
 
       <h1 className="st-h1">Manage Staff</h1>
       <p className="st-sub">
-        Create logins for your office team. They sign in at <b>aimaconcerns.com/admin-login</b> and see only
-        Offline Booking, Manifests and Group Ledgers.
+        Create logins for your office and accounts teams. They sign in at <b>aimaconcerns.com/admin-login</b> and see only
+        the modules permitted by their assigned staff role.
       </p>
 
       {msg && <div className={'st-msg ' + (msg.ok ? 'ok' : 'bad')}>{msg.text}</div>}
@@ -152,7 +153,23 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
         </div>
       ) : (
         <div className="st-card">
-          <h3>Create an Office login</h3>
+          <h3>Create a Staff login</h3>
+          <div style={{ marginBottom: 16 }}>
+            <label className="st-lab">Staff Role</label>
+            <select
+              className="st-in"
+              value={role}
+              onChange={e => setRole(e.target.value)}
+            >
+              <option value="Office">Office</option>
+              <option value="Accounts Officer">Accounts Officer</option>
+            </select>
+            <p className="st-note">
+              {role === 'Office'
+                ? 'Operational and offline booking access.'
+                : 'Dedicated Accounts & Finance access. Activation pending.'}
+            </p>
+          </div>
           <div className="st-grid">
             <div>
               <label className="st-lab">Full name</label>

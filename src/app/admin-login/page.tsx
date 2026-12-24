@@ -47,6 +47,8 @@ export default function AdminLoginPage() {
 
       if (staff.role === 'Office') {
         destination = '/office'
+      } else if (staff.role === 'Accounts Officer') {
+        destination = '/accounts'
       }
     }
 

@@ -51,6 +51,7 @@ export type VoucherInput = {
   invoice: string
   date: string
   method: 'Cash' | 'Bank'
+  account: string
   reference: string
   amount: string
 }
@@ -93,7 +94,7 @@ export async function postSettlementVoucher(
   const { supabase } = await financeSession()
 
   const { data,error } = await supabase.rpc(
-    'finance_post_settlement_voucher',
+    'finance_post_named_settlement',
     {
       p_id:input.id,
       p_type:input.type,
@@ -102,6 +103,7 @@ export async function postSettlementVoucher(
       p_method:input.method,
       p_reference:input.reference,
       p_amount:input.amount,
+      p_account:input.account,
     }
   )
 

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import SettlementEditor from './SettlementEditor'
+import MoneyWorkspace from './MoneyWorkspace'
 
 export default async function SettlementWorkspace({
   view,
@@ -14,7 +15,15 @@ export default async function SettlementWorkspace({
       !['Accounts Officer','Super Admin']
         .includes(staff.role)) return null
 
+  const showAccounts = !view || view === 'accounts'
   const mode = view === 'payment' ? 'PV' : 'RV'
+
+  const {data:moneyAccounts,error:moneyError}=await supabase
+    .from('finance_money_accounts')
+    .select('id,name,account_type')
+    .eq('is_active',true)
+    .order('name')
+
 
   const { data,error } = await supabase
     .from('finance_settlement_vouchers')
@@ -44,7 +53,13 @@ export default async function SettlementWorkspace({
         <div className="settlement-tabs">
 
           <Link
-            className={mode==='RV'?'selected':''}
+            className={showAccounts?'selected':''}
+            href="/accounts?section=bank&voucherView=accounts">
+            Bank & Cash Accounts
+          </Link>
+
+          <Link
+            className={!showAccounts&&mode==='RV'?'selected':''}
             href="/accounts?section=bank&voucherView=receipt">
             Receipt Voucher
           </Link>
@@ -58,7 +73,15 @@ export default async function SettlementWorkspace({
         </div>
       </section>
 
+      {showAccounts ? (
+        <MoneyWorkspace />
+      ) : moneyError ? (
+        <section className="fin-card">
+          Unable to load bank and cash accounts.
+        </section>
+      ) : (
       <SettlementEditor
+        accounts={moneyAccounts||[]}
         key={mode}
         mode={mode}
         today={today}
@@ -67,6 +90,7 @@ export default async function SettlementWorkspace({
           amount:String(r.amount),
         }))}
       />
+      )}
     </>
   )
 }

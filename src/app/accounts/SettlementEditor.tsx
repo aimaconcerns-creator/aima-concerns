@@ -42,11 +42,12 @@ function formatCents(value:bigint) {
 }
 
 export default function SettlementEditor({
-  mode,today,records,
+  mode,today,records,accounts,
 }:{
   mode:'RV'|'PV'
   today:string
   records:VoucherRecord[]
+  accounts:{id:string;name:string;account_type:string}[]
 }) {
 
   const router=useRouter()
@@ -57,6 +58,7 @@ export default function SettlementEditor({
   const [amount,setAmount]=useState('')
   const [method,setMethod]=useState<'Cash'|'Bank'>('Cash')
   const [reference,setReference]=useState('')
+  const [account,setAccount]=useState('')
   const [busy,setBusy]=useState(false)
   const [uncertain,setUncertain]=useState(false)
   const [notice,setNotice]=useState('')
@@ -71,6 +73,8 @@ export default function SettlementEditor({
 
   const valid=
     invoice!==null &&
+    !!account &&
+    accounts.some(a=>a.id===account&&a.account_type===method) &&
     entered!==null &&
     outstanding!==null &&
     entered>BigInt(0) &&
@@ -133,6 +137,7 @@ export default function SettlementEditor({
       invoice:invoice.id,
       date,
       method,
+      account,
       reference,
       amount,
     }
@@ -288,12 +293,36 @@ export default function SettlementEditor({
                 Payment Method
 
                 <select value={method}
-                  onChange={e=>setMethod(
-                    e.target.value==='Bank'?'Bank':'Cash'
-                  )}>
+                  onChange={e=>{
+                    setMethod(
+                      e.target.value==='Bank'?'Bank':'Cash'
+                    )
+                    setAccount('')
+                  }}>
                   <option value="Cash">Cash</option>
                   <option value="Bank">Bank Transfer</option>
                 </select>
+              </label>
+
+              <label>
+
+                Bank / Cash Account
+
+                <select
+                  value={account}
+                  onChange={e=>setAccount(e.target.value)}>
+
+                  <option value="">Select account</option>
+
+                  {accounts.filter(a=>a.account_type===method)
+                    .map(a=>(
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+
+                </select>
+
               </label>
 
               <label>

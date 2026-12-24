@@ -4,6 +4,7 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { createClient } from '@/utils/supabase/server'
 import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
+import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
 
 export const dynamic = 'force-dynamic'
@@ -324,7 +325,9 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
-              {current.id === 'chart' ? (
+              {current.id === 'vouchers' ? (
+                <VoucherWorkspace />
+              ) : current.id === 'chart' ? (
                 chartError ? (
                   <section className="fin-card fin-module-empty">
                     <h2>Unable to load accounts</h2>

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { searchSalesParties } from '../sales-actions'
 import { issueOfficeTicketSale } from '../office-sales-actions'
 import { money } from './money'
+import OfficeReceiptPanel, { type ReceiptAccount, type ReceiptReview } from './OfficeReceiptPanel'
 
 export type OfficeTicketSale = {
   id: string
@@ -22,11 +23,14 @@ export type OfficeTicketSale = {
   review_state: string
   invoice_id: string | null
   invoice_number: string | null
+  receipt_review?: ReceiptReview
 }
 
 type Party = { id: string; name: string }
 
-function ReviewBooking({ booking, close }: { booking: OfficeTicketSale; close: () => void }) {
+function ReviewBooking({ booking, close, accounts, accountsFailed }: {
+  booking: OfficeTicketSale; close: () => void; accounts: ReceiptAccount[]; accountsFailed: boolean
+}) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [parties, setParties] = useState<Party[]>([])
@@ -116,12 +120,14 @@ function ReviewBooking({ booking, close }: { booking: OfficeTicketSale; close: (
         </fieldset>
       ) : <p role="status">Not eligible for a new invoice. Review the booking and existing accounting records; no financial entries have been created by this screen.</p>}
       {message && <p role="alert">{message}</p>}
+      {booking.invoice_id && <OfficeReceiptPanel booking={booking} accounts={accounts} accountsFailed={accountsFailed} />}
     </section>
   )
 }
 
-export default function OfficeTicketSales({ rows, failed, reference, bookingPage, previous, next }: {
+export default function OfficeTicketSales({ rows, failed, reference, bookingPage, previous, next, accounts, accountsFailed }: {
   rows: OfficeTicketSale[]; failed: boolean; reference: string; bookingPage: number; previous: string; next: string
+  accounts: ReceiptAccount[]; accountsFailed: boolean
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const active = rows.find(row => row.id === selected)
@@ -139,15 +145,16 @@ export default function OfficeTicketSales({ rows, failed, reference, bookingPage
       {failed ? <p role="alert">Office bookings could not be loaded. Check that the database migration is installed.</p> : <>
         <div className="sales-doc-table">
           <table>
-            <thead><tr><th>Booking</th><th>Flight</th><th>Status</th><th>Total (PKR)</th><th>Office paid (PKR)</th><th>Invoice status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Booking</th><th>Flight</th><th>Status</th><th>Total (PKR)</th><th>Office paid (PKR)</th><th>Invoice status</th><th>Receipt status</th><th>Action</th></tr></thead>
             <tbody>{rows.map(row => (
               <tr key={row.id}>
                 <td>{row.reference}</td><td>{row.flight}</td><td>{row.status}</td><td>{row.total == null ? '—' : money(row.total)}</td>
                 <td>{row.paid == null ? '—' : money(row.paid)}</td>
                 <td>{row.review_state}{row.invoice_id && <p><Link href={'/accounts/sales-invoice/' + row.invoice_id}>{row.invoice_number}</Link></p>}</td>
+                <td>{row.receipt_review?.state ?? 'Not loaded'}</td>
                 <td><button type="button" onClick={() => setSelected(row.id)}>Review</button></td>
               </tr>
-            ))}{!rows.length && <tr><td colSpan={7}>No matching Office ticket bookings.</td></tr>}</tbody>
+            ))}{!rows.length && <tr><td colSpan={8}>No matching Office ticket bookings.</td></tr>}</tbody>
           </table>
         </div>
         <div className="sales-doc-toolbar">
@@ -155,7 +162,7 @@ export default function OfficeTicketSales({ rows, failed, reference, bookingPage
           <span>Booking page {bookingPage}</span>
           {rows.length === 50 && <Link href={next}>Next bookings</Link>}
         </div>
-        {active && <ReviewBooking key={active.id + ':' + active.snapshot_hash} booking={active} close={() => setSelected(null)} />}
+        {active && <ReviewBooking key={active.id + ':' + active.snapshot_hash} booking={active} accounts={accounts} accountsFailed={accountsFailed} close={() => setSelected(null)} />}
       </>}
     </section>
   )

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { money } from './money'
 import OfficeTicketSales, { type OfficeTicketSale } from './OfficeTicketSales'
+import type { ReceiptAccount } from './OfficeReceiptPanel'
 import './sales-documents.css'
 
 export const dynamic = 'force-dynamic'
@@ -70,6 +71,10 @@ export default async function IssuedInvoicesPage({
       })
     : null
 
+  const receivingAccounts = channel === 'Office'
+    ? await supabase.from('finance_money_accounts').select('id,name,account_type').eq('is_active', true).order('name')
+    : null
+
   function bookingLink(n: number) {
     return '/accounts/sales-invoice?' + new URLSearchParams({
       q, channel, page: String(page), booking, bookingPage: String(n),
@@ -129,6 +134,8 @@ export default async function IssuedInvoicesPage({
       {channel === 'Office' && (
         <OfficeTicketSales
           rows={Array.isArray(office?.data) ? office.data as OfficeTicketSale[] : []}
+          accounts={(receivingAccounts?.data ?? []) as ReceiptAccount[]}
+          accountsFailed={!!receivingAccounts?.error}
           failed={!!office?.error || !Array.isArray(office?.data)}
           reference={booking}
           bookingPage={bookingPage}

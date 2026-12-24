@@ -1,4 +1,5 @@
 import SalesInvoiceWorkspace from './SalesInvoiceWorkspace'
+import SalesReturnWorkspace from './SalesReturnWorkspace'
 import './sales-sidebar.css'
 
 export default function SalesNavigation({
@@ -8,18 +9,7 @@ export default function SalesNavigation({
 }) {
 
   if (view === 'return') {
-    return (
-      <section className="fin-card">
-        <h2>Sales Return</h2>
-        <p>
-          Sales returns, credit notes and refunds
-          will be linked to issued sales invoices.
-        </p>
-        <p>
-          Return posting is not yet enabled.
-        </p>
-      </section>
-    )
+    return <SalesReturnWorkspace />
   }
 
   return <SalesInvoiceWorkspace />

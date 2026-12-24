@@ -33,6 +33,8 @@ export default async function AdminLayout({
     { href: '/admin/tickets', label: 'Manage Tickets' },
     { href: '/admin/manifests', label: 'Group Manifests' },
     { href: '/admin/airlines', label: 'Manage Airlines' },
+    { href: '/admin/staff', label: 'Manage Staff' },
+    { href: '/accounts', label: 'Accounts & Finance' },
   ]
 
   return (

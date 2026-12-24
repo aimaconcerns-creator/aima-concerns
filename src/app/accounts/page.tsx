@@ -4,7 +4,8 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { createClient } from '@/utils/supabase/server'
 import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
-import SalesInvoiceWorkspace from './SalesInvoiceWorkspace'
+import SalesNavigation from './SalesNavigation'
+import SalesSidebarDropdown from './SalesSidebarDropdown'
 import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
@@ -90,7 +91,13 @@ function FinanceSidebar({
             <div className="fin-group-title">{group.title}</div>
 
             {group.items.map(item => (
-              <Link
+              item.id === 'sales' ? (
+    <SalesSidebarDropdown
+      key={item.id}
+      
+    />
+  ) : (
+    <Link
                 key={item.id}
                 href={item.id === 'overview'
                   ? '/accounts'
@@ -103,6 +110,7 @@ function FinanceSidebar({
                 <span className="fin-nav-number">{item.icon}</span>
                 {item.name}
               </Link>
+  )
             ))}
           </div>
         ))}
@@ -139,7 +147,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      section?: string
+      section?: string; salesView?: string
       account?: string
       from?: string
       to?: string
@@ -338,7 +346,7 @@ export default async function AccountsPage({
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
               ) : current.id === 'sales' ? (
-                <SalesInvoiceWorkspace />
+                <SalesNavigation view={params.salesView} />
               ) : current.id === 'chart' ? (
                 chartError ? (
                   <section className="fin-card fin-module-empty">

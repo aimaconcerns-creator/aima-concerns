@@ -1,0 +1,55 @@
+.fin-sales-menu {
+  width: 100%;
+}
+
+.fin-sales-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fin-sales-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.fin-sales-chevron {
+  margin-left: auto;
+  transition: transform .2s ease;
+  flex-shrink: 0;
+}
+
+.fin-sales-menu[open] .fin-sales-chevron {
+  transform: rotate(90deg);
+}
+
+.fin-sales-submenu {
+  display: grid;
+  gap: 4px;
+  margin: 5px 0 9px 23px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255,255,255,.15);
+}
+
+.fin-sales-child {
+  display: block;
+  padding: 10px 12px;
+  color: #b8d1d5;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 7px;
+  transition: background .2s ease;
+}
+
+.fin-sales-child:hover {
+  color: white;
+  background: rgba(255,255,255,.08);
+}
+
+.fin-sales-child.selected {
+  color: white;
+  background: #2f7f7a;
+  font-weight: 600;
+}

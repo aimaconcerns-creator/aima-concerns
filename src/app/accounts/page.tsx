@@ -9,6 +9,7 @@ import SalesSidebarDropdown from './SalesSidebarDropdown'
 import PurchaseSidebarDropdown from './PurchaseSidebarDropdown'
 import PurchaseWorkspace from './PurchaseWorkspace'
 import SettlementWorkspace from './SettlementWorkspace'
+import ReconciliationWorkspace from './ReconciliationWorkspace'
 import PartyLedgerWorkspace from './PartyLedgerWorkspace'
 import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
@@ -356,6 +357,8 @@ export default async function AccountsPage({
                 <LedgerWorkspace filters={params} />
               ) : ['receivables','payables','parties'].includes(current.id) ? (
                 <PartyLedgerWorkspace filters={params} />
+              ) : current.id === 'reconciliation' ? (
+                <ReconciliationWorkspace />
               ) : current.id === 'bank' ? (
         <SettlementWorkspace view={params.voucherView} />
       ) : current.id === 'purchases' ? (

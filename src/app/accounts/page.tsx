@@ -4,6 +4,7 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { createClient } from '@/utils/supabase/server'
 import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
+import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
 
 export const dynamic = 'force-dynamic'
 
@@ -156,6 +157,25 @@ export default async function AccountsPage({
     item => item.id === params.section
   ) || modules[0]
 
+  let chartAccounts: FinanceAccount[] = []
+  let chartError = false
+
+  if (current.id === 'chart') {
+    const { data, error, count } = await supabase
+      .from('finance_chart_of_accounts')
+      .select(
+        'code,name,category,parent_code,normal_side,is_postable,is_active',
+        { count: 'exact' }
+      )
+      .order('code', { ascending: true })
+
+    if (error || !data || !data.length || count !== data.length) {
+      chartError = true
+    } else {
+      chartAccounts = data as FinanceAccount[]
+    }
+  }
+
   const name = staff.full_name || 'Accounts Department'
 
   const date = new Intl.DateTimeFormat('en-GB', {
@@ -304,6 +324,16 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
+              {current.id === 'chart' ? (
+                chartError ? (
+                  <section className="fin-card fin-module-empty">
+                    <h2>Unable to load accounts</h2>
+                    <p>Please contact your administrator.</p>
+                  </section>
+                ) : (
+                  <ChartOfAccounts accounts={chartAccounts} />
+                )
+              ) : (
               <section className="fin-card fin-module-empty">
                 <div className="fin-module-icon">{current.icon}</div>
                 <h2>{current.name}</h2>
@@ -313,6 +343,7 @@ export default async function AccountsPage({
                 </p>
                 <span>Under development</span>
               </section>
+              )}
             </>
           )}
 

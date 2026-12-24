@@ -6,6 +6,8 @@ import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
 import SalesNavigation from './SalesNavigation'
 import SalesSidebarDropdown from './SalesSidebarDropdown'
+import PurchaseSidebarDropdown from './PurchaseSidebarDropdown'
+import PurchaseWorkspace from './PurchaseWorkspace'
 import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
@@ -96,7 +98,9 @@ function FinanceSidebar({
       key={item.id}
       
     />
-  ) : (
+  ) : (item.id === 'purchases' ? (
+    <PurchaseSidebarDropdown key={item.id} />
+  ) : 
     <Link
                 key={item.id}
                 href={item.id === 'overview'
@@ -147,7 +151,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      section?: string; salesView?: string
+      section?: string; salesView?: string; purchaseView?: string
       account?: string
       from?: string
       to?: string
@@ -345,7 +349,9 @@ export default async function AccountsPage({
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
-              ) : current.id === 'sales' ? (
+              ) : current.id === 'purchases' ? (
+        <PurchaseWorkspace view={params.purchaseView} />
+      ) : current.id === 'sales' ? (
                 <SalesNavigation view={params.salesView} />
               ) : current.id === 'chart' ? (
                 chartError ? (

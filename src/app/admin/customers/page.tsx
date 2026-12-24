@@ -13,27 +13,10 @@ async function adjustBalance(formData: FormData) {
 
   const supabase = await createClient()
 
-  const { data: wallet } = await supabase
-    .from('wallets')
-    .select('balance')
-    .eq('id', customerId)
-    .single()
-
-  const currentBalance = Number(wallet?.balance ?? 0)
-  const newBalance = currentBalance - amount
-
-  await supabase
-    .from('wallets')
-    .update({ balance: newBalance, updated_at: new Date().toISOString() })
-    .eq('id', customerId)
-
-  await supabase.from('wallet_transactions').insert({
-    customer_id: customerId,
-    type: 'Adjustment - Debit',
-    amount: amount,
-    balance_after: newBalance,
-    note: note || 'Manual deduction by staff',
+  const {error} = await supabase.rpc('aima_wallet_deduct', {
+    p_customer: customerId, p_amount: amount, p_note: note,
   })
+  if (error) throw new Error('Deduction unconfirmed. Check wallet history before retrying.')
 
   revalidatePath('/admin/customers')
   revalidatePath('/admin')

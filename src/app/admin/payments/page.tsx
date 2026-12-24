@@ -1,65 +1,39 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 
-async function approveTopup(formData: FormData) {
+import { redirect } from 'next/navigation'
+
+async function reviewTopup(formData: FormData) {
   'use server'
-
-  const requestId = formData.get('requestId') as string
-  const customerId = formData.get('customerId') as string
-  const amount = Number(formData.get('amount'))
-
   const supabase = await createClient()
-
-  const { data: wallet } = await supabase
-    .from('wallets')
-    .select('balance')
-    .eq('id', customerId)
-    .single()
-
-  const currentBalance = Number(wallet?.balance ?? 0)
-  const newBalance = currentBalance + amount
-
-  await supabase
-    .from('wallets')
-    .update({ balance: newBalance, updated_at: new Date().toISOString() })
-    .eq('id', customerId)
-
-  await supabase.from('wallet_transactions').insert({
-    customer_id: customerId,
-    type: 'Top-up',
-    amount: amount,
-    balance_after: newBalance,
-    note: 'Top-up approved via ' + formData.get('method'),
+  if (!['approve','reject'].includes(String(formData.get('decision')))) throw new Error('Invalid decision')
+  const approve = formData.get('decision') === 'approve'
+  const { data, error } = await supabase.rpc('aima_review_topup', {
+    p_request: String(formData.get('requestId')),
+    p_approve: approve,
+    p_account: approve ? String(formData.get('account')) : null,
+    p_reference: String(formData.get('reference') || ''),
+    p_verified: formData.get('verified') === 'on',
   })
-
-  await supabase
-    .from('topup_requests')
-    .update({ status: 'Approved', reviewed_at: new Date().toISOString() })
-    .eq('id', requestId)
-
   revalidatePath('/admin/payments')
   revalidatePath('/admin')
+  revalidatePath('/accounts')
+  const result = error || !data ? (error?.code === '23505' ? 'duplicate' : 'failed') : approve ? 'posted' : 'rejected'
+  redirect('/admin/payments?review=' + result)
 }
 
-async function rejectTopup(formData: FormData) {
-  'use server'
-
-  const requestId = formData.get('requestId') as string
+export default async function AdminPaymentsPage({searchParams}: {searchParams: Promise<{review?: string}>}) {
+  const {review} = await searchParams
   const supabase = await createClient()
-
-  await supabase
-    .from('topup_requests')
-    .update({ status: 'Rejected', reviewed_at: new Date().toISOString() })
-    .eq('id', requestId)
-
-  revalidatePath('/admin/payments')
-  revalidatePath('/admin')
-}
-
-export default async function AdminPaymentsPage() {
-  const supabase = await createClient()
-
-  const { data: requests } = await supabase
+  const {data: accounts, error: accountError} = await supabase.from('finance_money_accounts').select('id,name,account_type').eq('is_active',true).order('name')
+  const {data: receipts, error: receiptError} = await supabase.from('finance_wallet_receipts').select('request_id,receipt_number,payment_reference')
+  const messages: Record<string,string> = {
+    posted: 'Wallet credited and receipt posted.',
+    rejected: 'Request rejected.',
+    duplicate: 'Reference already used. Check the receipt register.',
+    failed: 'Review unconfirmed. Reload and check status, receiving account and accounting period before retrying.'
+  }
+  const { data: requests, error: requestError } = await supabase
     .from('topup_requests')
     .select('*, csp:customer_id (customer_code, "Full Name:", "Email")')
     .order('created_at', { ascending: false })
@@ -100,6 +74,8 @@ export default async function AdminPaymentsPage() {
         Payments — Top-up Requests
       </h1>
 
+      {review && Object.prototype.hasOwnProperty.call(messages,review) && <p role="status">{messages[review]}</p>}
+      {(accountError || receiptError || requestError || !accounts?.length) && <p role="alert">Check database setup, finance access and active receiving accounts before approval.</p>}
       <div className="pay-table-wrap">
         <table className="pay-table">
           <thead>
@@ -114,6 +90,7 @@ export default async function AdminPaymentsPage() {
           </thead>
           <tbody>
             {requests?.map((r: any) => {
+              const receipt = receipts?.find((x: any) => x.request_id === r.id)
               const st = statusStyle(r.status)
               return (
                 <tr key={r.id}>
@@ -128,16 +105,22 @@ export default async function AdminPaymentsPage() {
                     <span className="status-pill" style={st}>{r.status}</span>
                   </td>
                   <td>
+                    {receipt && <div>{receipt.receipt_number}<br/>{receipt.payment_reference}</div>}
                     {r.status === 'Pending Verification' && (
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <form action={approveTopup}>
-                          <input type="hidden" name="requestId" value={r.id} />
-                          <input type="hidden" name="customerId" value={r.customer_id} />
-                          <input type="hidden" name="amount" value={r.amount} />
-                          <input type="hidden" name="method" value={r.payment_method} />
-                          <button type="submit" className="btn-approve">Approve</button>
+                        <form action={reviewTopup} style={{display:'grid', gap:8, minWidth:230}}>
+                          <input type="hidden" name="requestId" value={r.id}/>
+                          <input type="hidden" name="decision" value="approve"/>
+                          <select required name="account" defaultValue="" aria-label="Receiving account">
+                            <option value="">Receiving account</option>
+                            {accounts?.filter((a:any) => a.account_type === (r.payment_method === 'Cash' ? 'Cash' : 'Bank')).map((a:any) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                          </select>
+                          <input required name="reference" aria-label="Verified collection reference" placeholder="Verified collection reference" maxLength={150} defaultValue={r.reference_number || ''}/>
+                          <label><input required type="checkbox" name="verified"/> Funds received and no previous credit or receipt</label>
+                          <button disabled={!!(accountError || receiptError || requestError || !accounts?.length)} type="submit" className="btn-approve">Approve and post receipt</button>
                         </form>
-                        <form action={rejectTopup}>
+                        <form action={reviewTopup}>
+                          <input type="hidden" name="decision" value="reject"/>
                           <input type="hidden" name="requestId" value={r.id} />
                           <button type="submit" className="btn-reject">Reject</button>
                         </form>

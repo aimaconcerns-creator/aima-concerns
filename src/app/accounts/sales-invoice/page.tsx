@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { money } from './money'
+import OfficeTicketSales, { type OfficeTicketSale } from './OfficeTicketSales'
 import './sales-documents.css'
 
 export const dynamic = 'force-dynamic'
@@ -12,6 +13,9 @@ export default async function IssuedInvoicesPage({
   searchParams: Promise<{
     q?: string
     page?: string
+    channel?: string
+    booking?: string
+    bookingPage?: string
   }>
 }) {
 
@@ -28,12 +32,18 @@ export default async function IssuedInvoicesPage({
     : ''
 
   const page = Number(params.page || '1')
+  const channel = params.channel || ''
+  const booking = typeof params.booking === 'string' ? params.booking.trim() : ''
+  const bookingPage = Number(params.bookingPage || '1')
 
   const valid =
     (!q || /^SI-\d{0,19}$/.test(q)) &&
     Number.isInteger(page) &&
     page >= 1 &&
-    page <= 10000
+    page <= 10000 &&
+    ['', 'Office', 'B2C', 'B2B'].includes(channel) &&
+    booking.length <= 100 &&
+    Number.isInteger(bookingPage) && bookingPage >= 1 && bookingPage <= 10000
 
   if (!valid) redirect('/accounts/sales-invoice')
 
@@ -45,16 +55,31 @@ export default async function IssuedInvoicesPage({
     )
 
   if (q) query = query.like('invoice_number', q + '%')
+  if (channel) query = query.eq('sales_channel', channel)
 
   const { data, error, count } = await query
     .order('issued_at', { ascending: false })
     .order('id', { ascending: false })
     .range((page - 1) * 50, page * 50 - 1)
 
+  const office = channel === 'Office'
+    ? await supabase.rpc('finance_list_office_ticket_sales', {
+        p_reference: booking,
+        p_offset: (bookingPage - 1) * 50,
+        p_booking_id: null,
+      })
+    : null
+
+  function bookingLink(n: number) {
+    return '/accounts/sales-invoice?' + new URLSearchParams({
+      q, channel, page: String(page), booking, bookingPage: String(n),
+    }).toString()
+  }
+
   function pageLink(n: number) {
     return '/accounts/sales-invoice?' +
       new URLSearchParams({
-        q,
+        q, channel, booking, bookingPage: String(bookingPage),
         page: String(n),
       }).toString()
   }
@@ -70,13 +95,23 @@ export default async function IssuedInvoicesPage({
 
       </div>
 
-      <h1>Issued Sales Invoices</h1>
+      <h1>Sales Invoice Register</h1>
 
       <p>
         Official sales register · AIMA CONCERNS
       </p>
 
       <form method="get" className="sales-doc-search">
+
+        <label>
+          Channel{' '}
+          <select name="channel" defaultValue={channel}>
+            <option value="">All channels</option>
+            <option value="Office">Office ID</option>
+            <option value="B2C">B2C</option>
+            <option value="B2B">B2B</option>
+          </select>
+        </label>
 
         <input
           name="q"
@@ -91,6 +126,18 @@ export default async function IssuedInvoicesPage({
 
       </form>
 
+      {channel === 'Office' && (
+        <OfficeTicketSales
+          rows={Array.isArray(office?.data) ? office.data as OfficeTicketSale[] : []}
+          failed={!!office?.error || !Array.isArray(office?.data)}
+          reference={booking}
+          bookingPage={bookingPage}
+          previous={bookingLink(bookingPage - 1)}
+          next={bookingLink(bookingPage + 1)}
+        />
+      )}
+
+      <h2>Issued invoices</h2>
       {error || !data ? (
 
         <p role="alert">Unable to load issued invoices.</p>

@@ -52,7 +52,11 @@ export default async function SalesInvoiceWorkspace() {
 
     <section className="fin-card si-no-print">
       <Link href="/accounts/sales-invoice">
-        View Issued Sales Invoice Register →
+        View Sales Invoice Register →
+      </Link>
+      {' · '}
+      <Link href="/accounts/sales-invoice?channel=Office">
+        Office ID ticket sales →
       </Link>
     </section>
 

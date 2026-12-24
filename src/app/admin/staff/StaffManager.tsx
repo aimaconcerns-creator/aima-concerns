@@ -167,7 +167,7 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
             <p className="st-note">
               {role === 'Office'
                 ? 'Operational and offline booking access.'
-                : 'Dedicated Accounts & Finance access. Activation pending.'}
+                : 'Dedicated Accounts & Finance access.'}
             </p>
           </div>
           <div className="st-grid">
@@ -180,7 +180,7 @@ export default function StaffManager({ rows, keyReady }: { rows: Row[]; keyReady
               <input className="st-in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" />
             </div>
             <div>
-              <label className="st-lab">Password (8+ characters)</label>
+              <label className="st-lab">Password ({role === 'Accounts Officer' ? 12 : 8}+ characters)</label>
               <div className="st-row">
                 <input className="st-in" type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" className="st-btn ghost" onClick={() => setShowPw(!showPw)}>{showPw ? 'Hide' : 'Show'}</button>

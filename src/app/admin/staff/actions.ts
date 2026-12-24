@@ -38,10 +38,10 @@ export async function createStaff(input: { fullName: string; email: string; pass
       return { ok: false, message: 'Invalid staff role.' }
     }
 
-    if (role === 'Accounts Officer') {
+    if (role === 'Accounts Officer' && password.length < 12) {
       return {
         ok: false,
-        message: 'Accounts Officer activation is awaiting database security configuration.'
+        message: 'Accounts Officer passwords must have at least 12 characters.'
       }
     }
 
@@ -50,7 +50,14 @@ export async function createStaff(input: { fullName: string; email: string; pass
     if (password.length < 8) return { ok: false, message: 'The password must be at least 8 characters.' }
 
     const admin = createAdminClient()
-    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      ...(role === 'Accounts Officer'
+        ? { app_metadata: { aima_account_type: 'accounts_officer' } }
+        : {})
+    })
     if (error || !data.user) {
       const msg = error?.message || 'Could not create the login.'
       if (/already|registered|exists/i.test(msg)) {
@@ -59,16 +66,41 @@ export async function createStaff(input: { fullName: string; email: string; pass
       return { ok: false, message: msg }
     }
 
+    if (role === 'Accounts Officer') {
+      const newId = data.user.id
+
+      const [profile, wallet] = await Promise.all([
+        admin.from('csp').select('id').eq('id', newId).maybeSingle(),
+        admin.from('wallets').select('id').eq('id', newId).maybeSingle()
+      ])
+
+      if (
+        profile.error || wallet.error ||
+        profile.data || wallet.data ||
+        data.user.app_metadata?.aima_account_type !== 'accounts_officer'
+      ) {
+        const { error: cleanupError } =
+          await admin.auth.admin.deleteUser(newId)
+
+        return {
+          ok: false,
+          message: cleanupError
+            ? 'Account isolation failed. Cleanup requires administrator review.'
+            : 'Account isolation failed. Login creation was cancelled.'
+        }
+      }
+    }
+
     const { error: insErr } = await admin
       .from('staff')
-      .insert({ id: data.user.id, full_name: fullName, role: 'Office' })
+      .insert({ id: data.user.id, full_name: fullName, role })
     if (insErr) {
       await admin.auth.admin.deleteUser(data.user.id)
       return { ok: false, message: 'Could not save the staff record: ' + insErr.message }
     }
 
     revalidatePath('/admin/staff')
-    return { ok: true, message: `Office login created for ${fullName}.` }
+    return { ok: true, message: `${role} login created for ${fullName}.` }
   } catch (e: any) {
     return { ok: false, message: e?.message || 'Something went wrong.' }
   }

@@ -4,6 +4,7 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { createClient } from '@/utils/supabase/server'
 import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
+import SalesInvoiceWorkspace from './SalesInvoiceWorkspace'
 import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
@@ -336,6 +337,8 @@ export default async function AccountsPage({
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
+              ) : current.id === 'sales' ? (
+                <SalesInvoiceWorkspace />
               ) : current.id === 'chart' ? (
                 chartError ? (
                   <section className="fin-card fin-module-empty">

@@ -155,7 +155,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -352,7 +352,7 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
-              {current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
+              {current.id === 'agencies' ? <AgencyRegister17O filters={params}/> : current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
@@ -431,6 +431,42 @@ async function WalletRegister17N({filters}: {filters:{q?:string;offset?:string;w
         <td style={cell}>{r.kind}</td><td style={{...cell,textAlign:'right',fontVariantNumeric:'tabular-nums'}}>{r.amount?.replace(/\B(?=(\d{3})+(?!\d))/g,',')}</td>
         {view==='history'&&<><td style={{...cell,overflowWrap:'anywhere'}}>{r.receipt||'—'}</td><td style={cell}>{r.account||'—'}</td></>}
         {view!=='balances'&&<td style={cell}>{r.reference||'—'}</td>}
+      </tr>)}</tbody></table></div>
+      {!data.rows.length && <p>No matching records.</p>}
+      {offset>0&&<Link style={link} href={url(view,Math.max(0,offset-25))}>Previous</Link>}
+      {offset+25<data.total&&<Link style={link} href={url(view,offset+25)}>Next</Link>}
+    </>}
+  </section>
+}
+
+async function AgencyRegister17O({filters}: {filters:{q?:string;offset?:string;agencyView?:string}}) {
+  const view = filters.agencyView === 'history' || filters.agencyView === 'audit' ? filters.agencyView : 'balances'
+  const q = String(filters.q || '').trim().slice(0,100)
+  const offset = Math.min(2000000000,Math.max(0,Math.floor(Number(filters.offset)||0)))
+  const db = await createClient()
+  const {data,error} = await db.rpc('finance_agency_register_17o',{p_query:q,p_offset:offset,p_view:view})
+  const url = (v:string,n=0) => '/accounts?' + new URLSearchParams({section:'agencies',agencyView:v,q,offset:String(n)})
+  const cell = {padding:'14px 10px',borderBottom:'1px solid #e5edeb',textAlign:'left' as const}
+  const link = {padding:'10px 14px',borderRadius:8,textDecoration:'none',fontWeight:600}
+  return <section className="fin-card" style={{padding:22,color:'#103c42',fontSize:14}}>
+    <nav style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+      {[['balances','Balances'],['history','Agency ledger'],['audit','Limit & freeze changes']].map(([id,title])=>
+        <Link key={id} href={url(id)} style={{...link,background:view===id?'#103c42':'#eef6f4',color:view===id?'white':'#236861'}}>{title}</Link>)}
+    </nav>
+    <form action="/accounts" method="get" style={{display:'flex',gap:8,margin:'22px 0',flexWrap:'wrap'}}>
+      <input type="hidden" name="section" value="agencies"/><input type="hidden" name="agencyView" value={view}/>
+      <input key={q} name="q" defaultValue={q} maxLength={100} placeholder="Agency name, number or reference" aria-label="Search agencies" style={{flex:1,minWidth:150,padding:12,border:'1px solid #ccdcd9',borderRadius:8}}/>
+      <button style={{...link,background:'#267b72',color:'white',border:0}}>Search</button>
+      <Link style={link} href={'/accounts?section=agencies&agencyView='+view}>Clear</Link>
+    </form>
+    {error || !Array.isArray(data?.rows) ? <p role="alert">Agency data unavailable. Check finance access and the register migration.</p> :
+    <><p>{data.total} results · Read only · Pakistan time</p>
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+      <thead><tr>{['Agency',...(view==='balances'?['Status','Currency','Balance','Credit limit','Account']:['Date','Currency',...(view==='history'?['Type','Amount','Balance after','Reference']:['Old limit','New limit','Previously frozen','Now frozen','Reason'])])].map(h=><th key={h} style={cell}>{h}</th>)}</tr></thead>
+      <tbody>{data.rows.map((r:{number:string|null;name:string;date:string|null;currency:string|null;cells:(string|null)[]},i:number)=><tr key={i}>
+        <td style={cell}><strong>{r.name}</strong><br/>{r.number}</td>
+        {view!=='balances'&&<><td style={cell}>{r.date?new Date(r.date).toLocaleString('en-GB',{timeZone:'Asia/Karachi'}):'—'}</td><td style={cell}>{r.currency||'—'}</td></>}
+        {r.cells.map((v,j)=><td key={j} style={{...cell,fontVariantNumeric:'tabular-nums'}}>{v===null?'—':(view==='balances'?[2,3]:view==='history'?[1,2]:[0,1]).includes(j)?v.replace(/\B(?=(\d{3})+(?!\d))/g,','):view==='audit'&&(j===2||j===3)?(v==='true'?'Yes':'No'):v}</td>)}
       </tr>)}</tbody></table></div>
       {!data.rows.length && <p>No matching records.</p>}
       {offset>0&&<Link style={link} href={url(view,Math.max(0,offset-25))}>Previous</Link>}

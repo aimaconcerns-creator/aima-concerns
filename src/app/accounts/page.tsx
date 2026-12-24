@@ -155,7 +155,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -352,7 +352,7 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
-              {current.id === 'vouchers' ? (
+              {current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
@@ -399,4 +399,42 @@ export default async function AccountsPage({
       </main>
     </div>
   )
+}
+
+async function WalletRegister17N({filters}: {filters:{q?:string;offset?:string;walletView?:string}}) {
+  const view = filters.walletView === 'history' || filters.walletView === 'pending' ? filters.walletView : 'balances'
+  const q = String(filters.q || '').trim().slice(0,100)
+  const offset = Math.min(2000000000,Math.max(0,Math.floor(Number(filters.offset)||0)))
+  const db = await createClient()
+  const {data,error} = await db.rpc('finance_wallet_register_17n',{p_query:q,p_offset:offset,p_view:view})
+  const url = (v:string,n=0) => '/accounts?' + new URLSearchParams({section:'wallets',walletView:v,q,offset:String(n)})
+  const cell = {padding:'14px 10px',borderBottom:'1px solid #e5edeb',textAlign:'left' as const}
+  const link = {padding:'10px 14px',borderRadius:8,textDecoration:'none',fontWeight:600}
+  return <section className="fin-card" style={{padding:22,color:'#103c42',fontSize:14}}>
+    <nav style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+      {[['balances','Balances'],['history','Transactions & receipts'],['pending','Pending top-ups']].map(([id,title])=>
+        <Link key={id} href={url(id)} style={{...link,background:view===id?'#103c42':'#eef6f4',color:view===id?'white':'#236861'}}>{title}</Link>)}
+    </nav>
+    <form action="/accounts" method="get" style={{display:'flex',gap:8,margin:'22px 0',flexWrap:'wrap'}}>
+      <input type="hidden" name="section" value="wallets"/><input type="hidden" name="walletView" value={view}/>
+      <input key={q} name="q" defaultValue={q} maxLength={100} placeholder="Customer name, code or reference" aria-label="Search wallets" style={{flex:1,minWidth:150,padding:12,border:'1px solid #ccdcd9',borderRadius:8}}/>
+      <button style={{...link,background:'#267b72',color:'white',border:0}}>Search</button>
+      <Link style={link} href={'/accounts?section=wallets&walletView='+view}>Clear</Link>
+    </form>
+    {error || !Array.isArray(data?.rows) ? <p role="alert">Wallet data unavailable. Check finance access and the register migration.</p> :
+    <><p>{data.total} results · Read only · Pakistan time</p>
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+      <thead><tr>{['Customer',view==='balances'?'Updated':'Date',view==='pending'?'Method':'Type',view==='balances'?'Balance (PKR)':'Amount (PKR)',...(view==='history'?['Wallet receipt','Receiving account']:[]),...(view!=='balances'?['Reference']:[])].map(h=><th key={h} style={cell}>{h}</th>)}</tr></thead>
+      <tbody>{data.rows.map((r:Record<string,string|null>,i:number)=><tr key={i}>
+        <td style={cell}><strong>{r.customer||'Unnamed customer'}</strong><br/>{r.code}</td>
+        <td style={cell}>{r.date?new Date(r.date).toLocaleString('en-GB',{timeZone:'Asia/Karachi'}):'—'}</td>
+        <td style={cell}>{r.kind}</td><td style={{...cell,textAlign:'right',fontVariantNumeric:'tabular-nums'}}>{r.amount?.replace(/\B(?=(\d{3})+(?!\d))/g,',')}</td>
+        {view==='history'&&<><td style={{...cell,overflowWrap:'anywhere'}}>{r.receipt||'—'}</td><td style={cell}>{r.account||'—'}</td></>}
+        {view!=='balances'&&<td style={cell}>{r.reference||'—'}</td>}
+      </tr>)}</tbody></table></div>
+      {!data.rows.length && <p>No matching records.</p>}
+      {offset>0&&<Link style={link} href={url(view,Math.max(0,offset-25))}>Previous</Link>}
+      {offset+25<data.total&&<Link style={link} href={url(view,offset+25)}>Next</Link>}
+    </>}
+  </section>
 }

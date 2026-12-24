@@ -195,3 +195,43 @@
   .si-preview tr { break-inside: avoid; }
   .si-preview thead { display: table-header-group; }
 }
+
+.si-posting {
+  margin-top: 25px;
+  padding: 20px;
+  border: 1px solid #dce5e8;
+  border-left: 4px solid #2f7f7a;
+  border-radius: 10px;
+}
+
+.si-party-results {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 12px 0;
+}
+
+.si-party-results button {
+  text-align: left;
+}
+
+.si-selected-party {
+  padding: 12px;
+  background: #eef4f4;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.si .si-post-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 15px 0;
+  line-height: 1.7;
+}
+
+.si .si-post-confirm input {
+  width: auto;
+  margin-top: 3px;
+}

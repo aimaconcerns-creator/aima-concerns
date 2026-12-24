@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import SalesInvoiceEditor from './SalesInvoiceEditor'
 
@@ -18,8 +19,9 @@ export default async function SalesInvoiceWorkspace() {
 
     supabase.from('finance_sales_drafts')
       .select(
-        'id,customer_name,invoice_date,sales_channel,version,total:total::text'
+        'id,customer_name,invoice_date,sales_channel,version,total:total::text,finance_sales_invoices()'
       )
+      .is('finance_sales_invoices', null)
       .order('updated_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(50),
@@ -46,6 +48,14 @@ export default async function SalesInvoiceWorkspace() {
   }).format(new Date())
 
   return (
+    <>
+
+    <section className="fin-card si-no-print">
+      <Link href="/accounts/sales-invoice">
+        View Issued Sales Invoice Register →
+      </Link>
+    </section>
+
     <SalesInvoiceEditor
       categories={categories.data.map(c => c.name)}
       drafts={drafts.data.map(d => ({
@@ -54,5 +64,7 @@ export default async function SalesInvoiceWorkspace() {
       }))}
       today={today}
     />
+
+    </>
   )
 }

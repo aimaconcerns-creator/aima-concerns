@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation'
 
 import {
   saveSalesDraft,
+  issueSalesInvoice,
   loadSalesDraft,
   addSalesCategory,
   type SalesLine,
   type SalesDraft,
 } from './sales-actions'
 
+import SalesPostingControls from './SalesPostingControls'
 import './sales-invoices.css'
 
 type DraftSummary = {
@@ -179,6 +181,57 @@ export default function SalesInvoiceEditor({
       setNotice(
         'Save result uncertain. Retry the same draft or reload it from the register.'
       )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  async function issue(partyId: string) {
+
+    if (!valid || dirty || !draft.version ||
+        !draft.id || lock.current) return
+
+    lock.current = true
+    setBusy(true)
+    setNotice('')
+
+    try {
+
+      const result = await issueSalesInvoice(
+        draft.id,
+        draft.version,
+        partyId,
+        true
+      )
+
+      if (result.ok) {
+
+        const issuedId = draft.id
+
+        setDraft(emptyDraft(today))
+        setDirty(false)
+        setPreview(false)
+
+        setNotice(
+          'Invoice ' + result.invoiceNumber +
+          ' issued successfully.'
+        )
+
+        router.refresh()
+        router.push('/accounts/sales-invoice/' + issuedId)
+
+      } else {
+        setNotice(result.message)
+      }
+
+    } catch {
+
+      setNotice(
+        'Posting result uncertain. Retry with the same party ' +
+        'or check the issued invoice register.'
+      )
+
     } finally {
       lock.current = false
       setBusy(false)
@@ -460,6 +513,14 @@ export default function SalesInvoiceEditor({
           </div>
 
         </fieldset>
+
+        <SalesPostingControls
+          key={`${draft.id}:${draft.version}`}
+          disabled={busy || dirty || !valid || !draft.version}
+          customerName={draft.customer_name}
+          onIssue={issue}
+        />
+
       </section>
 
       <section className="fin-card si-no-print">

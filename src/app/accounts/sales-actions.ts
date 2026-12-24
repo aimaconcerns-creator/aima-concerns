@@ -158,3 +158,85 @@ export async function loadSalesDraft(
     })),
   }
 }
+
+
+export async function searchSalesParties(
+  search: string,
+  offset = 0
+) {
+  const session = await financeSession()
+
+  if (!session) return {
+    ok: false as const,
+    message: 'Finance access required.',
+  }
+
+  const { data, error } = await session.supabase.rpc(
+    'finance_get_sales_parties',
+    {
+      p_search: search,
+      p_offset: offset,
+    }
+  )
+
+  if (error || !Array.isArray(data)) return {
+    ok: false as const,
+    message: 'Unable to search party accounts.',
+  }
+
+  return {
+    ok: true as const,
+    parties: data as { id: string; name: string }[],
+  }
+}
+
+
+export async function issueSalesInvoice(
+  id: string,
+  version: number,
+  partyId: string,
+  confirmed: boolean
+) {
+  const session = await financeSession()
+
+  if (!session) return {
+    ok: false as const,
+    message: 'Finance access required.',
+  }
+
+  const { data, error } = await session.supabase.rpc(
+    'finance_issue_sales_invoice',
+    {
+      p_id: id,
+      p_version: version,
+      p_party_id: partyId,
+      p_confirm_new_earned_sale: confirmed,
+    }
+  )
+
+  if (error || !data?.invoice_number) {
+
+    const safeMessages = [
+      'Invoice has already been issued.',
+      'Invoice draft not found.',
+      'Draft changed. Reload before posting.',
+      'Invoice total must be greater than zero.',
+      'Party account not found.',
+      'Confirm this is a new earned sale before posting.',
+    ]
+
+    return {
+      ok: false as const,
+      message: error && safeMessages.includes(error.message)
+        ? error.message
+        : error?.code === '55000'
+          ? 'Posting blocked. Check the accounting period and invoice status.'
+          : 'Unable to issue invoice. Check the details before retrying.',
+    }
+  }
+
+  return {
+    ok: true as const,
+    invoiceNumber: String(data.invoice_number),
+  }
+}

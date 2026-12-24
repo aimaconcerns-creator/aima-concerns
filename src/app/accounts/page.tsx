@@ -9,6 +9,7 @@ import SalesSidebarDropdown from './SalesSidebarDropdown'
 import PurchaseSidebarDropdown from './PurchaseSidebarDropdown'
 import PurchaseWorkspace from './PurchaseWorkspace'
 import SettlementWorkspace from './SettlementWorkspace'
+import PartyLedgerWorkspace from './PartyLedgerWorkspace'
 import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
@@ -153,6 +154,9 @@ export default async function AccountsPage({
 }: {
   searchParams: Promise<{
       section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      q?: string
+      party?: string
+      ledgerType?: string
       account?: string
       from?: string
       to?: string
@@ -350,6 +354,8 @@ export default async function AccountsPage({
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
+              ) : ['receivables','payables','parties'].includes(current.id) ? (
+                <PartyLedgerWorkspace filters={params} />
               ) : current.id === 'bank' ? (
         <SettlementWorkspace view={params.voucherView} />
       ) : current.id === 'purchases' ? (

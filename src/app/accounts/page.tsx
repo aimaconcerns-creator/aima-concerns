@@ -155,7 +155,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -352,7 +352,7 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
-              {current.id === 'agencies' ? <AgencyRegister17O filters={params}/> : current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
+              {current.id === 'reports' ? <FinancialReports17P filters={params}/> : current.id === 'agencies' ? <AgencyRegister17O filters={params}/> : current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
@@ -473,4 +473,100 @@ async function AgencyRegister17O({filters}: {filters:{q?:string;offset?:string;a
       {offset+25<data.total&&<Link style={link} href={url(view,offset+25)}>Next</Link>}
     </>}
   </section>
+}
+
+type FinanceRow17P = {code:number;name:string;category:string;opening:string;debits:string;credits:string;closing_debit:string;closing_credit:string}
+function reports17P(rows:FinanceRow17P[]) {
+ const zero=BigInt(0)
+ const cents=(s:string)=>{
+   if(typeof s!=='string'||!/^[-]?\d+(\.\d{1,2}0*)?$/.test(s)) throw Error('Invalid amount')
+   const [u,f='']=s.replace('-','').split('.')
+   return BigInt(u+(f+'00').slice(0,2))*(s.startsWith('-')?BigInt(-1):BigInt(1))
+ }
+ const categories=['Assets','Liabilities','Equity','Revenue','Cost of Sales','Operating Expenses','Other Income & Expenses']
+ const codes=new Set<number>()
+ const accounts=rows.map(r=>{
+   const group=categories.indexOf(r.category)
+   const [opening,d,c,dr,cr]=[r.opening,r.debits,r.credits,r.closing_debit,r.closing_credit].map(cents)
+   if(group<0||!Number.isInteger(r.code)||codes.has(r.code)||[d,c,dr,cr].some(x=>x<zero)||(dr>zero&&cr>zero)||opening+d-c!==dr-cr) throw Error('Invalid ledger row')
+   codes.add(r.code)
+   return {label:r.code+' · '+r.name,group,opening,d,c,dr,cr,net:dr-cr,change:d-c}
+ })
+ const sum=(xs:bigint[])=>xs.reduce((a,b)=>a+b,zero)
+ const totals=(['opening','d','c','dr','cr'] as const).map(k=>sum(accounts.map(a=>a[k])))
+ if(!rows.length||totals[0]!==zero||totals[1]!==totals[2]||totals[3]!==totals[4]) throw Error('Unbalanced ledger')
+ const sections=categories.map((name,i)=>{
+   const sign=[0,4,5].includes(i)?BigInt(1):BigInt(-1)
+   const lines=accounts.filter(a=>a.group===i).map(a=>({label:a.label,value:sign*(i<3?a.net:a.change)}))
+   return {name,lines,total:sum(lines.map(a=>a.value))}
+ })
+ const [assets,liabilities,equity,revenue,cost,expenses,other]=sections.map(s=>s.total)
+ const gross=revenue-cost,operating=gross-expenses,profit=operating+other
+ const earnings=-sum(accounts.filter(a=>a.group>=3).map(a=>a.net))
+ if(assets!==liabilities+equity+earnings) throw Error('Balance sheet mismatch')
+ return {accounts,totals,sections,gross,operating,profit,earnings,assets,liabilities,equity}
+}
+
+async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;report?:string}}) {
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Karachi'}).format(new Date())
+ const from=String(filters.from||today.slice(0,8)+'01'),to=String(filters.to||today)
+ const view=filters.report==='profit'||filters.report==='sheet'?filters.report:'trial'
+ const valid=(s:string)=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+ const render=async()=>{
+   if(!valid(from)||!valid(to)||(view!=='sheet'&&from>to)) return <p role="alert">Choose a valid start and end date.</p>
+   const db=await createClient()
+   const {data,error}=await db.rpc('finance_get_ledger',{p_account:1100,p_from:view==='sheet'?to:from,p_to:to,p_offset:0})
+   if(error||!Array.isArray(data?.trial_balance)) return <p role="alert">Could not load the ledger. Check finance access and dates.</p>
+   let f:ReturnType<typeof reports17P>
+   try{
+     if(data.totals?.balanced!==true) throw Error()
+     f=reports17P(data.trial_balance)
+   }catch{return <p role="alert">Report withheld. Check ledger totals, categories and account balances.</p>}
+   const money=(v:bigint)=>{
+     const digits=(v<BigInt(0)?-v:v).toString().padStart(3,'0')
+     const n=digits.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+digits.slice(-2)
+     return v<BigInt(0)?'('+n+')':n
+   }
+   const line=(label:string,values:bigint[],strong=false)=><tr key={label} className={strong?'sum':''}><th scope="row">{label}</th>{values.map((x,i)=><td key={i}>{money(x)}</td>)}</tr>
+   const group=(i:number)=>{
+     const g=f.sections[i]
+     return <tbody key={g.name}><tr><th colSpan={2} className="group">{g.name}</th></tr>
+       {g.lines.filter(l=>l.value!==BigInt(0)).map(l=>line(l.label,[l.value]))}
+       {line('Total '+g.name,[g.total],true)}</tbody>
+   }
+   return <>
+    <h2>{view==='sheet'?'Balance Sheet':view==='trial'?'Trial Balance':'Profit & Loss'}</h2>
+    <p>{view==='sheet'?'As at '+to:from+' to '+to} · PKR · Posted journals only</p>
+    <div style={{overflowX:'auto'}}><table>
+    {view==='trial'?<>
+     <thead><tr>{['Account','Opening (Dr + / Cr −)','Period debit','Period credit','Closing debit','Closing credit'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+     <tbody>{f.accounts.map(a=>line(a.label,[a.opening,a.d,a.c,a.dr,a.cr]))}</tbody>
+     <tfoot>{line('Total',f.totals,true)}</tfoot>
+    </>:view==='profit'?<>
+      {group(3)}{group(4)}<tbody>{line('Gross profit',[f.gross],true)}</tbody>
+      {group(5)}<tbody>{line('Operating profit',[f.operating],true)}</tbody>
+      {group(6)}<tfoot>{line('Net profit / (loss)',[f.profit],true)}</tfoot>
+    </>:<>
+      {group(0)}{group(1)}{group(2)}
+      <tbody>{line('Cumulative earnings outside equity accounts',[f.earnings])}
+      {line('Equity including earnings',[f.equity+f.earnings],true)}</tbody>
+      <tfoot>{line('Liabilities and equity',[f.liabilities+f.equity+f.earnings],true)}</tfoot>
+    </>}
+    </table></div>
+    <p>Amounts in parentheses are negative. Unposted bookings and wallet activity are excluded.</p>
+   </>
+ }
+ return <section className="fin-card aima17p">
+ <style>{`
+ .aima17p{padding:24px;color:#103c42;font-size:14px}.aima17p form,.aima17p label{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.aima17p label{flex-direction:column;align-items:start}.aima17p form{margin-bottom:26px;gap:14px}.aima17p :is(input,select,button){border:1px solid #cfdfdc;padding:10px;border-radius:8px;background:white;color:#103c42;font:inherit}.aima17p button{background:#14645e;color:white;cursor:pointer}.aima17p table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.aima17p :is(th,td){padding:12px;text-align:right;border-bottom:1px solid #e3ecea;white-space:nowrap}.aima17p th:first-child{text-align:left;font-weight:500}.aima17p .group,.aima17p thead,.aima17p tfoot tr.sum{background:#103c42;color:white}.aima17p .sum{background:#edf6f3;font-weight:700}.aima17p p{margin:12px 0;color:#526d71}
+ `}</style>
+ <form action="/accounts" method="get" key={view+from+to}>
+ <input type="hidden" name="section" value="reports"/>
+ <label>Report<select name="report" defaultValue={view}><option value="trial">Trial Balance</option><option value="profit">Profit &amp; Loss</option><option value="sheet">Balance Sheet</option></select></label>
+ <label>From (period reports)<input type="date" name="from" defaultValue={from} required/></label>
+ <label>To / as at<input type="date" name="to" defaultValue={to} required/></label>
+ <button type="submit">View report</button>
+ </form>
+ {await render()}
+ </section>
 }

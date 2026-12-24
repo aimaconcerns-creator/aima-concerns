@@ -4,6 +4,7 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 import { createClient } from '@/utils/supabase/server'
 import { montserrat } from '@/lib/local-montserrat'
 import './finance.css'
+import LedgerWorkspace from './LedgerWorkspace'
 import VoucherWorkspace from './VoucherWorkspace'
 import ChartOfAccounts, { type FinanceAccount } from './ChartOfAccounts'
 
@@ -136,7 +137,13 @@ function FinanceSidebar({
 export default async function AccountsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string }>
+  searchParams: Promise<{
+      section?: string
+      account?: string
+      from?: string
+      to?: string
+      offset?: string
+    }>
 }) {
   const { supabase, user, staff } = await getStaffSession()
 
@@ -327,6 +334,8 @@ export default async function AccountsPage({
 
               {current.id === 'vouchers' ? (
                 <VoucherWorkspace />
+              ) : current.id === 'ledger' ? (
+                <LedgerWorkspace filters={params} />
               ) : current.id === 'chart' ? (
                 chartError ? (
                   <section className="fin-card fin-module-empty">

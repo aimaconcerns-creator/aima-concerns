@@ -1,102 +1,327 @@
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
+import { createClient } from '@/utils/supabase/server'
+import { montserrat } from '@/lib/local-montserrat'
+import './finance.css'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AccountsPage() {
+const groups = [
+  {
+    title: 'WORKSPACE',
+    items: [
+      { id: 'overview', name: 'Overview', icon: '01' },
+      { id: 'sales', name: 'Sales', icon: '02' },
+      { id: 'purchases', name: 'Purchases', icon: '03' },
+      { id: 'receivables', name: 'Receivables', icon: '04' },
+      { id: 'payables', name: 'Payables', icon: '05' },
+      { id: 'bank', name: 'Bank & Cash', icon: '06' },
+    ],
+  },
+  {
+    title: 'ACCOUNTING',
+    items: [
+      { id: 'vouchers', name: 'Vouchers', icon: '07' },
+      { id: 'ledger', name: 'General Ledger', icon: '08' },
+      { id: 'parties', name: 'Party Management', icon: '09' },
+      { id: 'wallets', name: 'Customer Wallets', icon: '10' },
+      { id: 'agencies', name: 'Agency Accounts', icon: '11' },
+      { id: 'expenses', name: 'Expenses', icon: '12' },
+    ],
+  },
+  {
+    title: 'CONTROL & REPORTING',
+    items: [
+      { id: 'chart', name: 'Chart of Accounts', icon: '13' },
+      { id: 'reconciliation', name: 'Reconciliation', icon: '14' },
+      { id: 'reports', name: 'Financial Reports', icon: '15' },
+      { id: 'audit', name: 'Audit Logs', icon: '16' },
+    ],
+  },
+]
+
+const metrics = [
+  { name: 'Total Sales', note: 'Sales revenue', symbol: '↗' },
+  { name: 'Total Purchases', note: 'Procurement costs', symbol: '↙' },
+  { name: 'Receivables', note: 'Outstanding collections', symbol: '↓' },
+  { name: 'Payables', note: 'Outstanding settlements', symbol: '↑' },
+]
+
+async function logout() {
+  'use server'
+
+  const supabase = await createClient()
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
+
+  if (error) {
+    throw new Error('Unable to sign out. Please try again.')
+  }
+
+  redirect('/admin-login')
+}
+
+function FinanceSidebar({
+  selected,
+  name,
+  role,
+}: {
+  selected: string
+  name: string
+  role: string
+}) {
+  return (
+    <aside className="fin-sidebar">
+      <div className="fin-brand">
+        <div className="fin-logo">
+          <img src="/logo.png" alt="AIMA CONCERNS" />
+        </div>
+        <strong>AIMA CONCERNS</strong>
+        <small>FINANCE ERP</small>
+      </div>
+
+      <nav className="fin-nav">
+        {groups.map(group => (
+          <div className="fin-group" key={group.title}>
+            <div className="fin-group-title">{group.title}</div>
+
+            {group.items.map(item => (
+              <Link
+                key={item.id}
+                href={item.id === 'overview'
+                  ? '/accounts'
+                  : `/accounts?section=${item.id}`}
+                className={`fin-nav-link ${
+                  selected === item.id ? 'active' : ''
+                }`}
+                aria-current={selected === item.id ? 'page' : undefined}
+              >
+                <span className="fin-nav-number">{item.icon}</span>
+                {item.name}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      <div className="fin-sidebar-bottom">
+        <div className="fin-profile">
+          <div className="fin-avatar">
+            {name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <strong>{name}</strong>
+            <small>{role}</small>
+          </div>
+        </div>
+
+        {role === 'Super Admin' && (
+          <Link className="fin-back" href="/admin">
+            Return to Super Admin
+          </Link>
+        )}
+
+        <form action={logout}>
+          <button className="fin-logout" type="submit">
+            Sign out
+          </button>
+        </form>
+      </div>
+    </aside>
+  )
+}
+
+export default async function AccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string }>
+}) {
   const { supabase, user, staff } = await getStaffSession()
 
-  if (!user || !staff) {
+  if (!user || !staff) redirect('/admin-login')
+
+  if (!['Super Admin', 'Accounts Officer'].includes(staff.role)) {
     redirect('/admin-login')
   }
 
   const { data: allowed, error } =
     await supabase.rpc('can_access_accounts')
 
-  if (error || allowed !== true) {
-    redirect('/admin-login')
-  }
+  if (error || allowed !== true) redirect('/admin-login')
+
+  const params = await searchParams
+  const modules = groups.flatMap(group => group.items)
+
+  const current = modules.find(
+    item => item.id === params.section
+  ) || modules[0]
+
+  const name = staff.full_name || 'Accounts Department'
+
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date())
 
   return (
-    <main className="min-h-screen bg-[#f4f7f8] text-[#0d3b47]">
+    <div className={`fin-shell ${montserrat.className}`}>
+      <FinanceSidebar
+        selected={current.id}
+        name={name}
+        role={staff.role}
+      />
 
-      <header className="border-b bg-white px-6 py-5">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <img
-            src="/logo.png"
-            alt="AIMA CONCERNS"
-            className="h-16 w-auto object-contain"
-          />
+      <main className="fin-main">
 
-          <div className="text-right">
-            <p className="font-semibold">
-              {staff.full_name || 'Accounts Department'}
-            </p>
-            <p className="text-xs text-gray-500">
-              {staff.role}
-            </p>
-
-            {staff.role === 'Super Admin' && (
-              <Link
-                href="/admin"
-                className="text-xs font-medium text-[#2f7f7a]"
-              >
-                Back to Super Admin
-              </Link>
-            )}
+        <header className="fin-topbar">
+          <div>
+            Finance <span>/</span> {current.name}
           </div>
+          <div className="fin-date">{date}</div>
+        </header>
+
+        <div className="fin-content">
+
+          {current.id === 'overview' ? (
+            <>
+              <div className="fin-heading">
+                <div>
+                  <span className="fin-eyebrow">FINANCE WORKSPACE</span>
+                  <h1>Financial Overview</h1>
+                  <p>Welcome, {name}. Manage your business finances.</p>
+                </div>
+                <span className="fin-currency">PKR · Base currency</span>
+              </div>
+
+              <div className="fin-metrics">
+                {metrics.map(metric => (
+                  <div className="fin-card fin-metric" key={metric.name}>
+                    <div className="fin-metric-top">
+                      <span>{metric.name}</span>
+                      <span className="fin-symbol">{metric.symbol}</span>
+                    </div>
+                    <strong>PKR —</strong>
+                    <small>{metric.note}</small>
+                    <div className="fin-metric-status">Not connected</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="fin-shortcuts">
+                <Link href="/accounts?section=sales" className="fin-shortcut">
+                  <div>
+                    <small>REVENUE MANAGEMENT</small>
+                    <h2>Sales</h2>
+                    <p>Invoices, collections and service sales</p>
+                  </div>
+                  <span>→</span>
+                </Link>
+
+                <Link href="/accounts?section=purchases" className="fin-shortcut">
+                  <div>
+                    <small>PROCUREMENT MANAGEMENT</small>
+                    <h2>Purchases</h2>
+                    <p>Supplier invoices, inventory and costs</p>
+                  </div>
+                  <span>→</span>
+                </Link>
+              </div>
+
+              <div className="fin-panels">
+                <section className="fin-card">
+                  <div className="fin-card-heading">
+                    <h2>Cash Flow Overview</h2>
+                    <p>Cash inflows and outflows</p>
+                  </div>
+
+                  <div className="fin-chart">
+                    <div className="fin-chart-message">
+                      Financial data not connected
+                    </div>
+                  </div>
+                </section>
+
+                <section className="fin-card">
+                  <div className="fin-card-heading">
+                    <h2>Financial Position</h2>
+                    <p>Current account balances</p>
+                  </div>
+
+                  {['Cash in Hand', 'Bank Balance',
+                    'Customer Receivables', 'Supplier Payables',
+                    'Net Financial Position'].map(label => (
+                    <div className="fin-balance" key={label}>
+                      <span>{label}</span>
+                      <strong>—</strong>
+                    </div>
+                  ))}
+                </section>
+              </div>
+
+              <section className="fin-card fin-transactions">
+                <div className="fin-card-heading">
+                  <h2>Recent Transactions</h2>
+                  <p>Latest financial activity across all services</p>
+                </div>
+
+                <div className="fin-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Reference</th>
+                        <th>Party</th>
+                        <th>Type</th>
+                        <th>Debit</th>
+                        <th>Credit</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td colSpan={7} className="fin-empty">
+                          Awaiting financial ledger integration
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          ) : (
+            <>
+              <div className="fin-heading">
+                <div>
+                  <span className="fin-eyebrow">FINANCE WORKSPACE</span>
+                  <h1>{current.name}</h1>
+                  <p>AIMA CONCERNS · Accounts & Finance</p>
+                </div>
+                <Link className="fin-currency" href="/accounts">
+                  Back to Overview
+                </Link>
+              </div>
+
+              <section className="fin-card fin-module-empty">
+                <div className="fin-module-icon">{current.icon}</div>
+                <h2>{current.name}</h2>
+                <p>
+                  This module is awaiting integration with the
+                  accounting database.
+                </p>
+                <span>Under development</span>
+              </section>
+            </>
+          )}
+
+          <footer className="fin-footer">
+            AIMA CONCERNS · Travel & Tours · Est. 1999
+          </footer>
+
         </div>
-      </header>
-
-      <section className="mx-auto max-w-7xl px-6 py-10">
-
-        <div className="rounded-2xl bg-[#0d3b47] p-8 text-white">
-
-          <p className="text-xs font-semibold tracking-widest text-[#d9a441]">
-            AIMA CONCERNS
-          </p>
-
-          <h1 className="mt-3 text-3xl font-semibold">
-            Accounts & Finance
-          </h1>
-
-          <p className="mt-3 text-sm text-white/70">
-            Central financial management system
-          </p>
-
-        </div>
-
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-
-          {[
-            'Sales',
-            'Purchases',
-            'Receivables',
-            'Payables',
-            'Bank & Cash',
-            'Customer Wallets',
-            'Travel Partner Accounts',
-            'Party Ledgers',
-            'Financial Reports',
-          ].map(module => (
-            <div
-              key={module}
-              className="rounded-xl border bg-white p-6 shadow-sm"
-            >
-              <h2 className="font-semibold">
-                {module}
-              </h2>
-
-              <p className="mt-3 text-xs text-gray-400">
-                Under development
-              </p>
-            </div>
-          ))}
-
-        </div>
-
-      </section>
-    </main>
+      </main>
+    </div>
   )
 }

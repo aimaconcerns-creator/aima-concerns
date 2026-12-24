@@ -1,0 +1,43 @@
+.settlement-tabs {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.settlement-tabs a {
+  padding: 12px 20px;
+  border: 1px solid #dce5e8;
+  border-radius: 8px;
+  color: #0d3b47;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.settlement-tabs a.selected {
+  background: #0d3b47;
+  color: white;
+  border-color: #0d3b47;
+}
+
+.settlement-summary {
+  background: #f3f7f7;
+  padding: 20px;
+  margin: 20px 0;
+  border-left: 4px solid #2f7f7a;
+  border-radius: 8px;
+}
+
+.settlement-summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 0;
+}
+
+.settlement-outstanding {
+  border-top: 1px solid #cfdddd;
+  color: #2f7f7a;
+  font-size: 18px;
+  font-weight: 700;
+}

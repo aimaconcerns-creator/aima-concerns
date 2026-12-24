@@ -37,7 +37,7 @@ export default function PurchaseSidebarDropdown() {
         <Link
           href="/accounts?section=purchases&purchaseView=invoice"
           className={`fin-sales-child ${
-            active && view !== 'return' ? 'selected' : ''
+            active && view !== 'return' && view !== 'inventory' ? 'selected' : ''
           }`}
         >
           Purchase Invoice
@@ -50,6 +50,15 @@ export default function PurchaseSidebarDropdown() {
           }`}
         >
           Purchase Return
+        </Link>
+
+        <Link
+          href="/accounts?section=purchases&purchaseView=inventory"
+          className={`fin-sales-child ${
+            active && view === 'inventory' ? 'selected' : ''
+          }`}
+        >
+          Airline Seat Inventory
         </Link>
 
       </div>

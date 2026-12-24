@@ -1,5 +1,6 @@
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import PurchaseEditor from './PurchaseEditor'
+import InventoryWorkspace from './InventoryWorkspace'
 
 export default async function PurchaseWorkspace({
   view,
@@ -12,6 +13,8 @@ export default async function PurchaseWorkspace({
   if (!user || !staff ||
     !['Accounts Officer','Super Admin'].includes(staff.role)
   ) return null
+
+  if (view === 'inventory') return <InventoryWorkspace />
 
   const mode = view === 'return' ? 'PR' : 'PI'
 

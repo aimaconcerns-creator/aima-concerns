@@ -1,0 +1,90 @@
+.party-profile-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.party-profile-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.party-profile button {
+  background: #0d3b47;
+  color: white;
+  padding: 12px 18px;
+  border: 1px solid #0d3b47;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.party-profile button.party-profile-secondary {
+  background: white;
+  color: #0d3b47;
+}
+
+.party-profile fieldset {
+  margin-top: 20px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.party-profile-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit,minmax(230px,1fr));
+  gap: 18px;
+  margin: 20px 0;
+}
+
+.party-profile label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.party-profile input,
+.party-profile select,
+.party-profile textarea {
+  padding: 12px;
+  border: 1px solid #d7e1e5;
+  border-radius: 7px;
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.party-profile input[readonly] {
+  background: #f2f6f6;
+}
+
+.party-profile-notice,
+.party-profile-info {
+  background: #eef5f4;
+  border-radius: 8px;
+  padding: 15px;
+  margin: 15px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.party-profile-info {
+  display: grid;
+  gap: 6px;
+}
+
+.party-profile h2,
+.party-profile h3 {
+  color: #0d3b47;
+}
+
+.party-profile small {
+  color: #617780;
+  font-weight: 400;
+}

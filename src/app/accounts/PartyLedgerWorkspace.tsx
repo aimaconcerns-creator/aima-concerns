@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import PartyStatementPrint from './PartyStatementPrint'
+import PartyProfileEditor from './PartyProfileEditor'
+import type { PartyProfile } from './party-profile-actions'
 import './party-ledgers.css'
 
 type Filters = {
@@ -293,6 +295,19 @@ export default async function PartyLedgerWorkspace({
   }
 
 
+  let partyProfile:PartyProfile|null=null
+
+  if(party) {
+
+    const {data,error}=await supabase.rpc(
+      'finance_get_party_profile',
+      {p_id:party}
+    )
+
+    if(!error&&data)
+      partyProfile=data as PartyProfile
+  }
+
   // PARTY SEARCH AND INDIVIDUAL LEDGERS
 
   const {data:partyData,error:partyError}=
@@ -328,6 +343,13 @@ export default async function PartyLedgerWorkspace({
 
   return (
     <div className="party-workspace">
+
+      <PartyProfileEditor
+        key={partyProfile
+          ?partyProfile.id+':'+partyProfile.version
+          :'new'}
+        selected={partyProfile}
+      />
 
       <section className="fin-card no-party-print">
 
@@ -435,7 +457,7 @@ export default async function PartyLedgerWorkspace({
                 <p>AIMA CONCERNS · Accounts & Finance</p>
 
                 <h2>
-                  {selected?.name||'Party '+party}
+                  {partyProfile?.name||selected?.name||'Party '+party}
                 </h2>
 
                 <p>

@@ -13,6 +13,7 @@ import {
 } from './sales-actions'
 
 import SalesPostingControls from './SalesPostingControls'
+import PartyAutocomplete, { type SelectedParty } from './PartyAutocomplete'
 import './sales-invoices.css'
 
 type DraftSummary = {
@@ -95,6 +96,7 @@ export default function SalesInvoiceEditor({
   const [search, setSearch] = useState('')
   const [preview, setPreview] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [selectedParty, setSelectedParty] = useState<SelectedParty | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const lock = useRef(false)
@@ -209,6 +211,7 @@ export default function SalesInvoiceEditor({
 
         const issuedId = draft.id
 
+        setSelectedParty(null)
         setDraft(emptyDraft(today))
         setDirty(false)
         setPreview(false)
@@ -253,6 +256,7 @@ export default function SalesInvoiceEditor({
       const result = await loadSalesDraft(id)
 
       if (result) {
+        setSelectedParty(null)
         setDraft(result)
         setDirty(false)
         setPreview(false)
@@ -316,7 +320,8 @@ export default function SalesInvoiceEditor({
               'Discard unsaved invoice changes?'
             )) return
 
-            setDraft(emptyDraft(today))
+            setSelectedParty(null)
+        setDraft(emptyDraft(today))
             setDirty(false)
             setNotice('')
             setPreview(false)
@@ -332,12 +337,18 @@ export default function SalesInvoiceEditor({
 
             <label>
               Customer / Billing Party
-              <input
+              <PartyAutocomplete
                 value={draft.customer_name}
-                maxLength={200}
-                onChange={e => change({
-                  customer_name: e.target.value
-                })}
+                selected={selectedParty}
+                disabled={busy}
+                onChange={value => {
+                  setSelectedParty(null)
+                  change({ customer_name: value })
+                }}
+                onSelect={party => {
+                  setSelectedParty(party)
+                  change({ customer_name: party.name })
+                }}
               />
             </label>
 
@@ -518,6 +529,7 @@ export default function SalesInvoiceEditor({
           key={`${draft.id}:${draft.version}`}
           disabled={busy || dirty || !valid || !draft.version}
           customerName={draft.customer_name}
+          initialParty={selectedParty}
           onIssue={issue}
         />
 

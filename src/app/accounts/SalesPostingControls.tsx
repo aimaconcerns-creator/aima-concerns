@@ -11,17 +11,19 @@ type Party = {
 export default function SalesPostingControls({
   disabled,
   customerName,
+  initialParty,
   onIssue,
 }: {
   disabled: boolean
   customerName: string
+  initialParty: Party | null
   onIssue: (partyId: string) => Promise<void>
 }) {
 
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialParty?.name ?? customerName)
   const [searchedQuery, setSearchedQuery] = useState('')
   const [parties, setParties] = useState<Party[]>([])
-  const [selected, setSelected] = useState<Party | null>(null)
+  const [selected, setSelected] = useState<Party | null>(initialParty)
   const [offset, setOffset] = useState(0)
   const [searched, setSearched] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -70,7 +72,11 @@ export default function SalesPostingControls({
               value={query}
               maxLength={200}
               placeholder="Search customer or travel agent"
-              onChange={e => setQuery(e.target.value)}
+              onChange={e => {
+                setQuery(e.target.value)
+                setSelected(null)
+                setConfirmed(false)
+              }}
             />
 
             <button type="button"

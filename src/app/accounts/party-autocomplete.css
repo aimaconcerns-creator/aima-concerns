@@ -1,0 +1,66 @@
+.party-autocomplete {
+  position: relative;
+  width: 100%;
+}
+
+.party-autocomplete-input {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.party-autocomplete-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.party-autocomplete-input button {
+  flex: 0 0 38px;
+  padding: 8px !important;
+}
+
+.party-autocomplete-results {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #cadbdc;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(13,59,71,.15);
+}
+
+.party-autocomplete-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: white !important;
+  color: #0d3b47 !important;
+  border: 0 !important;
+  border-bottom: 1px solid #edf1f2 !important;
+  border-radius: 0 !important;
+  padding: 12px !important;
+  overflow-wrap: anywhere;
+}
+
+.party-autocomplete-results button:hover,
+.party-autocomplete-results button:focus-visible {
+  background: #e8f3f1 !important;
+}
+
+.party-autocomplete-results p {
+  padding: 12px;
+  margin: 0;
+  color: #617780;
+  font-size: 12px;
+}
+
+.party-autocomplete-selected {
+  display: block;
+  margin-top: 8px;
+  color: #2f7f7a;
+  font-weight: 600;
+}

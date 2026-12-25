@@ -49,6 +49,7 @@ export type VoucherInput = {
   id: string
   type: 'RV' | 'PV'
   invoice: string
+  partyId?: string
   date: string
   method: 'Cash' | 'Bank'
   account: string
@@ -94,11 +95,11 @@ export async function postSettlementVoucher(
   const { supabase } = await financeSession()
 
   const { data,error } = await supabase.rpc(
-    'finance_post_named_settlement',
+    input.partyId ? 'finance_post_party_voucher' : 'finance_post_named_settlement',
     {
       p_id:input.id,
       p_type:input.type,
-      p_invoice:input.invoice,
+      ...(input.partyId ? {p_party:input.partyId} : {p_invoice:input.invoice}),
       p_date:input.date,
       p_method:input.method,
       p_reference:input.reference,
@@ -111,6 +112,9 @@ export async function postSettlementVoucher(
 
     const messages = [
       'Invalid voucher details.',
+      'Party account not found.',
+      'Select a valid bank or cash account.',
+      'Voucher request already used.',
       'Amount exceeds outstanding balance.',
       'Sales invoice not found.',
       'Purchase invoice not found.',
@@ -139,4 +143,16 @@ export async function postSettlementVoucher(
     ok:true as const,
     number:String(data.number),
   }
+}
+
+export async function openPartyInvoices(mode:'RV'|'PV',party:string,page:number){
+  const {supabase}=await financeSession()
+  if(!Number.isSafeInteger(page)||page<0||page>100000||!['RV','PV'].includes(mode)) throw Error()
+  const {data,error}=await supabase.from('finance_open_invoices')
+    .select('invoice_id,invoice_number,invoice_date,outstanding:outstanding::text')
+    .eq('party_id',party).eq('ledger_type',mode==='RV'?'AR':'AP')
+    .gt('outstanding',0).order('invoice_date').order('invoice_number').order('invoice_id')
+    .range(page*20,page*20+20)
+  if(error||!data) throw Error()
+  return data as {invoice_id:string,invoice_number:string,invoice_date:string,outstanding:string}[]
 }

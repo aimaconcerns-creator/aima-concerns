@@ -1,10 +1,11 @@
 'use client'
 
 import { useRef,useState } from 'react'
+import PartyAutocomplete, {type SelectedParty} from './PartyAutocomplete'
 import { useRouter } from 'next/navigation'
 
 import {
-  findSettlementInvoice,
+  openPartyInvoices,findSettlementInvoice,
   postSettlementVoucher,
   type SettlementInvoice,
   type VoucherInput,
@@ -52,6 +53,13 @@ export default function SettlementEditor({
 
   const router=useRouter()
 
+  const [byParty,setByParty]=useState(true)
+  const [rows,setRows]=useState<Awaited<ReturnType<typeof openPartyInvoices>>>([])
+  const [page,setPage]=useState(0)
+  const [loaded,setLoaded]=useState(false)
+  const [direct,setDirect]=useState(false)
+  const [party,setParty]=useState<SelectedParty|null>(null)
+  const [query,setQuery]=useState('')
   const [number,setNumber]=useState('')
   const [invoice,setInvoice]=useState<SettlementInvoice|null>(null)
   const [date,setDate]=useState(today)
@@ -72,34 +80,51 @@ export default function SettlementEditor({
   const outstanding=cents(invoice?.outstanding??'0')
 
   const valid=
-    invoice!==null &&
+    (direct ? !!party : !!invoice) &&
     !!account &&
     accounts.some(a=>a.id===account&&a.account_type===method) &&
     entered!==null &&
     outstanding!==null &&
     entered>BigInt(0) &&
-    entered<=outstanding &&
-    date>=invoice.date &&
+    (direct || (invoice!==null && entered<=outstanding && date>=invoice.date)) &&
+    date.length===10 &&
     date<=today &&
     reference.trim().length>0
 
-  async function find() {
+  function resetTarget(){
+    setInvoice(null);setDirect(false);setAmount('');setNotice('')
+    setReference('');pending.current=null
+  }
+  async function list(p:SelectedParty,index:number){
+    if(lock.current||uncertain)return
+    lock.current=true;setBusy(true);resetTarget()
+    setParty(p);setQuery(p.name);setLoaded(false);setRows([])
+    try{
+      const items=await openPartyInvoices(mode,p.id,index)
+      setRows(items);setPage(index);setLoaded(true)
+    }catch{setNotice('Unable to load unpaid invoices. Please retry.')}
+    finally{lock.current=false;setBusy(false)}
+  }
+  async function find(selectedNumber=number,expectedId?:string) {
 
     if(lock.current||uncertain) return
 
     lock.current=true
     setBusy(true)
-    setInvoice(null)
+    setInvoice(null);setDirect(false);setReference('')
     setAmount('')
     setNotice('')
     pending.current=null
 
     try {
 
-      const result=await findSettlementInvoice(mode,number)
+      const result=await findSettlementInvoice(mode,selectedNumber)
 
       if(result.ok) {
 
+        if(expectedId&&result.invoice.id!==expectedId){
+          setNotice('Invoice changed. Reload the party.');return
+        }
         setInvoice(result.invoice)
 
         setAmount(result.invoice.outstanding)
@@ -122,10 +147,13 @@ export default function SettlementEditor({
 
   async function post() {
 
-    if(lock.current||!invoice||!valid) return
+    if(lock.current||!valid) return
 
     if(!window.confirm(
-      'Confirm the money has actually been received or paid. Post this permanent voucher?'
+      (mode==='RV'?'Receipt from ':'Payment to ')+(direct?party?.name:invoice?.party)+
+      ' · PKR '+money(amount)+' · '+date+' · '+accounts.find(a=>a.id===account)?.name+
+      (direct?' · On account. No invoice will be settled.':' · '+invoice?.number)+
+      ' Confirm the money has moved and post permanently?'
     )) return
 
     lock.current=true
@@ -134,7 +162,8 @@ export default function SettlementEditor({
     pending.current ??= {
       id:crypto.randomUUID(),
       type:mode,
-      invoice:invoice.id,
+      invoice:invoice?.id??'',
+      partyId:direct?party?.id:undefined,
       date,
       method,
       account,
@@ -155,6 +184,7 @@ export default function SettlementEditor({
         pending.current=null
 
         setUncertain(false)
+        setParty(null);setQuery('');setLoaded(false);setRows([]);setDirect(false)
         setNumber('')
         setInvoice(null)
         setAmount('')
@@ -218,6 +248,42 @@ export default function SettlementEditor({
 
         <fieldset disabled={busy||uncertain}>
 
+          <p>Voucher number · {mode} series, assigned automatically on posting</p>
+          <label>Find by
+            <select value={byParty?'party':'invoice'} onChange={e=>{
+              resetTarget();setByParty(e.target.value==='party')
+              setParty(null);setQuery('');setNumber('');setLoaded(false);setRows([])
+            }}>
+              <option value="party">Party name</option>
+              <option value="invoice">Invoice number</option>
+            </select>
+          </label>
+          {byParty ? <>
+            <p>{mode==='RV'?'Received from · Receivables':'Paid to · Payables'}</p>
+            <PartyAutocomplete selected={party} value={query} disabled={busy||uncertain}
+              onChange={s=>{resetTarget();setQuery(s);setParty(null);setLoaded(false);setRows([])}}
+              onSelect={p=>void list(p,0)}/>
+            {party && !loaded && (busy?<p>Loading invoices…</p>:
+              <button type="button" onClick={()=>list(party,0)}>Retry invoice list</button>)}
+            {party && loaded && <>
+              <p>{rows.length?'Unpaid invoices · Oldest first':'No unpaid invoices on this page.'}</p>
+              {rows.length>0 && <div className="si-table"><table>
+                <thead><tr><th>Date</th><th>Invoice</th><th>Due (PKR)</th><th>Apply to</th></tr></thead>
+                <tbody>{rows.slice(0,20).map(r=><tr key={r.invoice_id}>
+                  <td>{r.invoice_date}</td><td>{r.invoice_number}</td>
+                  <td>{money(String(r.outstanding))}</td>
+                  <td><button type="button" disabled={busy||uncertain}
+                    onClick={()=>find(r.invoice_number,r.invoice_id)}>
+                    {invoice?.id===r.invoice_id?'Selected':'Select'}</button></td>
+                </tr>)}</tbody></table></div>}
+              {page>0&&<button type="button" onClick={()=>list(party,page-1)}>Previous</button>}
+              {rows.length>20&&<button type="button" onClick={()=>list(party,page+1)}>Next</button>}
+              <p>For a payment without an invoice, use On account. This updates the party statement and money account only. Invoices remain due.</p>
+              <button type="button" onClick={()=>{resetTarget();setDirect(true)}}>
+                {direct?'On account selected':'Choose On account'}</button>
+              {direct&&<p>On account · {party.name} · No invoice allocation</p>}
+            </>}
+          </> : <>
           <label>Original Invoice Number</label>
 
           <div className="si-category-form">
@@ -235,15 +301,16 @@ export default function SettlementEditor({
 
             <button
               disabled={!number.trim()}
-              onClick={find}>
+              onClick={()=>find()}>
               Find Invoice
             </button>
 
           </div>
 
-          {invoice && (
-
+          </>}
+          {(direct?party:invoice) && (
             <>
+            {invoice && (
 
             <div className="settlement-summary">
 
@@ -277,13 +344,14 @@ export default function SettlementEditor({
 
             </div>
 
+            )}
             <div className="si-fields">
 
               <label>
                 Voucher Date
 
                 <input type="date"
-                  min={invoice.date}
+                  min={invoice?.date}
                   max={today}
                   value={date}
                   onChange={e=>setDate(e.target.value)}/>
@@ -335,7 +403,7 @@ export default function SettlementEditor({
               </label>
 
               <label>
-                Transaction Reference
+                Transaction Reference (separate from voucher number)
 
                 <input
                   maxLength={150}
@@ -348,12 +416,12 @@ export default function SettlementEditor({
 
             </div>
 
-            <button
+            {invoice && <button
               onClick={()=>setAmount(invoice.outstanding)}>
               Settle Full Balance
-            </button>
+            </button>}
 
-            {entered!==null &&
+            {invoice && entered!==null &&
              outstanding!==null &&
              entered<=outstanding && (
 
@@ -376,7 +444,7 @@ export default function SettlementEditor({
 
         </fieldset>
 
-        {invoice && (
+        {(direct?party:invoice) && (
 
           <div className="si-buttons">
 

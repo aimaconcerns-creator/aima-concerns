@@ -395,14 +395,14 @@ function reports17P(rows:FinanceRow17P[]) {
    const [opening,d,c,dr,cr]=[r.opening,r.debits,r.credits,r.closing_debit,r.closing_credit].map(cents)
    if(group<0||!Number.isInteger(r.code)||codes.has(r.code)||[d,c,dr,cr].some(x=>x<zero)||(dr>zero&&cr>zero)||opening+d-c!==dr-cr) throw Error('Invalid ledger row')
    codes.add(r.code)
-   return {label:r.code+' · '+r.name,group,opening,d,c,dr,cr,net:dr-cr,change:d-c}
+   return {code:r.code,label:r.code+' · '+r.name,group,opening,d,c,dr,cr,net:dr-cr,change:d-c}
  })
  const sum=(xs:bigint[])=>xs.reduce((a,b)=>a+b,zero)
  const totals=(['opening','d','c','dr','cr'] as const).map(k=>sum(accounts.map(a=>a[k])))
  if(!rows.length||totals[0]!==zero||totals[1]!==totals[2]||totals[3]!==totals[4]) throw Error('Unbalanced ledger')
  const sections=categories.map((name,i)=>{
    const sign=[0,4,5].includes(i)?BigInt(1):BigInt(-1)
-   const lines=accounts.filter(a=>a.group===i).map(a=>({label:a.label,value:sign*(i<3?a.net:a.change)}))
+   const lines=accounts.filter(a=>a.group===i).map(a=>({code:a.code,label:a.label,value:sign*(i<3?a.net:a.change)}))
    return {name,lines,total:sum(lines.map(a=>a.value))}
  })
  const [assets,liabilities,equity,revenue,cost,expenses,other]=sections.map(s=>s.total)
@@ -412,9 +412,73 @@ function reports17P(rows:FinanceRow17P[]) {
  return {accounts,totals,sections,gross,operating,profit,earnings,assets,liabilities,equity}
 }
 
+const reportGroups18: [string,number[]][][]=[
+ [
+  ['Cash and bank balances',[1100,1110]],
+  ['Trade receivables',[1200,1210]],
+  ['Other receivables',[1600]],
+  ['Ticket inventory',[1300]],
+  ['Advances and prepayments',[1400,1410]],
+  ['Fixed assets, net',[1500,1510]]
+ ],
+ [
+  ['Trade payables',[2100,2110]],
+  ['Customer advances and wallets',[2200,2210]],
+  ['Travel partner deposits',[2220]],
+  ['Refund obligations',[2300]],
+  ['Accrued expenses',[2400]],
+  ['Taxes payable',[2500]]
+ ],
+ [
+  ['Capital less drawings',[3100,3300]],
+  ['Retained earnings',[3200]]
+ ],
+ [
+  ['Air ticket sales',[4100]],
+  ['Package sales',[4200,4210,4220]],
+  ['Visa and hotel revenue',[4300,4400]],
+  ['Commissions and other travel services',[4500,4600]],
+  ['Returns and discounts',[4900]]
+ ],
+ [
+  ['Air ticket costs',[5100]],
+  ['Package costs',[5200,5210,5220]],
+  ['Visa and hotel procurement',[5300,5400]],
+  ['Transport and ground services',[5500]],
+  ['Seat and inventory losses',[5600]]
+ ],
+ [
+  ['Payroll',[6100]],
+  ['Premises and utilities',[6200,6300]],
+  ['Marketing',[6400]],
+  ['Bank charges',[6500]],
+  ['Office and communications',[6600,6700]],
+  ['Depreciation',[6800]],
+  ['Miscellaneous expenses',[6900]]
+ ],
+ [
+  ['Foreign exchange, net',[7100,7200]],
+  ['Other income',[7300]],
+  ['Other expenses',[7400]]
+ ]
+]
+function reportBreakdown18(section:ReturnType<typeof reports17P>['sections'][number],index:number){
+ const remaining=new Map(section.lines.map(l=>[l.code,l] as const))
+ const groups=reportGroups18[index].map(([title,codes])=>{
+   const lines=section.lines.filter(l=>codes.includes(l.code)&&remaining.delete(l.code))
+   return {title,lines}
+ })
+ if(remaining.size)groups.push({title:'Additional accounts · '+section.name,lines:Array.from(remaining.values())})
+ const result=groups.filter(g=>g.lines.length).map(g=>({...g,total:g.lines.reduce((n,l)=>n+l.value,BigInt(0))}))
+ if(result.reduce((n,g)=>n+g.total,BigInt(0))!==section.total)throw Error('Report subtotal mismatch')
+ return result
+}
+
 async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;report?:string}}) {
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Karachi'}).format(new Date())
  const from=String(filters.from||today.slice(0,8)+'01'),to=String(filters.to||today)
+ const chosen=(filters as {breakdown?:string}).breakdown
+ const layout=chosen==='summary'||chosen==='activity'?chosen:'detail'
  const view=filters.report==='profit'||filters.report==='sheet'?filters.report:'trial'
  const valid=(s:string)=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
  const render=async()=>{
@@ -435,14 +499,25 @@ async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;r
    const line=(label:string,values:bigint[],strong=false)=><tr key={label} className={strong?'sum':''}><th scope="row">{label}</th>{values.map((x,i)=><td key={i}>{money(x)}</td>)}</tr>
    const group=(i:number)=>{
      const g=f.sections[i]
-     return <tbody key={g.name}><tr><th colSpan={2} className="group">{g.name}</th></tr>
-       {g.lines.filter(l=>l.value!==BigInt(0)).map(l=>line(l.label,[l.value]))}
-       {line('Total '+g.name,[g.total],true)}</tbody>
+     const bands=reportBreakdown18(g,i)
+     return [
+       <tbody key={'heading-'+i}><tr><th colSpan={2} className="group">{g.name}</th></tr></tbody>,
+       ...bands.map(band=>{
+         const lines=band.lines.filter(l=>layout!=='activity'||l.value!==BigInt(0))
+         if(!lines.length)return null
+         return <tbody key={band.title} className="r18">
+           <tr className="r18sub"><th scope="row">{band.title}</th><td>{money(band.total)}</td></tr>
+           {layout!=='summary'&&lines.map(l=>line(l.label,[l.value]))}
+         </tbody>
+       }),
+       <tbody key={'total-'+i}>{line(i===3?'Net revenue':'Total '+g.name,[g.total],true)}</tbody>
+     ]
    }
    return <>
     <PrintFinancialReport landscape={view==='trial'} />
     <h2>{view==='sheet'?'Balance Sheet':view==='trial'?'Trial Balance':'Profit & Loss'}</h2>
     <p>{view==='sheet'?'As at '+to:from+' to '+to} · PKR · Posted journals only</p>
+    {view!=='trial'&&<p>{layout==='summary'?'Category totals':layout==='activity'?'Non-zero accounts':'All accounts'} · {layout!=='summary'&&'Indented accounts are included in the bold subtotals.'}</p>}
     <div style={{overflowX:'auto'}}><table>
     {view==='trial'?<>
      <thead><tr>{['Account','Opening (Dr + / Cr −)','Period debit','Period credit','Closing debit','Closing credit'].map(h=><th key={h}>{h}</th>)}</tr></thead>
@@ -464,11 +539,21 @@ async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;r
  }
  return <section className="fin-card aima17p">
  <style>{`
+ .aima17p .r18sub{background:#e3efee;color:#174b50;break-after:avoid}
+ .aima17p .r18sub>*{font-weight:700!important;border-top:1px solid #cbdedb}
+ .aima17p .r18 tr:not(.r18sub) th{padding-left:32px!important;color:#486069}
+ .aima17p .r18 tr:not(.r18sub)>*{font-size:0.94em;padding-block:8px}
+ .aima17p .sum>*{font-weight:700!important}
  .aima17p{padding:24px;color:#103c42;font-size:14px}.aima17p form,.aima17p label{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.aima17p label{flex-direction:column;align-items:start}.aima17p form{margin-bottom:26px;gap:14px}.aima17p :is(input,select,button){border:1px solid #cfdfdc;padding:10px;border-radius:8px;background:white;color:#103c42;font:inherit}.aima17p button{background:#14645e;color:white;cursor:pointer}.aima17p table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.aima17p :is(th,td){padding:12px;text-align:right;border-bottom:1px solid #e3ecea;white-space:nowrap}.aima17p th:first-child{text-align:left;font-weight:500}.aima17p .group,.aima17p thead,.aima17p tfoot tr.sum{background:#103c42;color:white}.aima17p .sum{background:#edf6f3;font-weight:700}.aima17p p{margin:12px 0;color:#526d71}
  `}</style>
- <form action="/accounts" method="get" key={view+from+to}>
+ <form action="/accounts" method="get" key={view+from+to+layout}>
  <input type="hidden" name="section" value="reports"/>
  <label>Report<select name="report" defaultValue={view}><option value="trial">Trial Balance</option><option value="profit">Profit &amp; Loss</option><option value="sheet">Balance Sheet</option></select></label>
+ <label>Balance Sheet / P&amp;L detail<select name="breakdown" defaultValue={layout}>
+ <option value="detail">All accounts</option>
+ <option value="activity">Non-zero accounts</option>
+ <option value="summary">Category totals only</option>
+ </select></label>
  <label>From (period reports)<input type="date" name="from" defaultValue={from} required/></label>
  <label>To / as at<input type="date" name="to" defaultValue={to} required/></label>
  <button type="submit">View report</button>

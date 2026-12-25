@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
-import PartyStatementPrint from './PartyStatementPrint'
+import UnifiedPartyStatement, {type Statement18} from './UnifiedPartyStatement'
 import PartyProfileEditor from './PartyProfileEditor'
 import type { PartyProfile } from './party-profile-actions'
 import './party-ledgers.css'
@@ -9,7 +9,8 @@ type Filters = {
   section?: string
   q?: string
   party?: string
-  ledgerType?: string
+  from?:string
+  to?:string
   offset?: string
 }
 
@@ -24,16 +25,6 @@ type OutstandingRow = {
   settled: string
   outstanding: string
   age_days: number
-}
-
-type StatementRow = {
-  reference: string
-  date: string
-  invoice: string
-  type: string
-  increase: string
-  decrease: string
-  balance: string
 }
 
 type Party = {
@@ -73,10 +64,9 @@ export default async function PartyLedgerWorkspace({
       ?'parties'
       :'receivables'
 
-  const type=
-    section==='payables' ||
-    (section==='parties'&&filters.ledgerType==='AP')
-      ?'AP':'AR'
+  const type=section==='payables'?'AP':'AR'
+  const from=typeof filters.from==='string'?filters.from:''
+  const to=typeof filters.to==='string'?filters.to:''
 
   const q=typeof filters.q==='string'
     ?filters.q.slice(0,200):''
@@ -98,7 +88,7 @@ export default async function PartyLedgerWorkspace({
 
     return '/accounts?'+new URLSearchParams({
       section,
-      ledgerType:type,
+
       q,
       party,
       offset:'0',
@@ -324,21 +314,12 @@ export default async function PartyLedgerWorkspace({
 
   const selected=parties.find(p=>p.id===party)
 
-  let statement:any=null
-
-  if(party) {
-
-    const {data,error}=await supabase.rpc(
-      'finance_get_party_statement',
-      {
-        p_party:party,
-        p_type:type,
-        p_offset:offset,
-      }
-    )
-
-    if(!error&&data&&Array.isArray(data.rows))
-      statement=data
+  let statement:Statement18|null=null
+  if(party&&!(from&&to&&from>to)){
+    const {data,error}=await supabase.rpc('finance_unified_statement_18c',{
+      p_party:party,p_from:from||null,p_to:to||null
+    })
+    if(!error&&data&&Array.isArray(data.rows))statement=data as Statement18
   }
 
   return (
@@ -360,8 +341,7 @@ export default async function PartyLedgerWorkspace({
           <input type="hidden"
             name="section" value="parties"/>
 
-          <input type="hidden"
-            name="ledgerType" value={type}/>
+
 
           <input
             name="q"
@@ -415,179 +395,8 @@ export default async function PartyLedgerWorkspace({
 
       </section>
 
-      {party&&(
-
-        <>
-
-        <section className="fin-card no-party-print">
-
-          <div className="party-tabs">
-
-            <Link
-              className={type==='AR'?'selected':''}
-              href={url({ledgerType:'AR'})}>
-              Customer Ledger
-            </Link>
-
-            <Link
-              className={type==='AP'?'selected':''}
-              href={url({ledgerType:'AP'})}>
-              Supplier Ledger
-            </Link>
-
-          </div>
-
-        </section>
-
-        {!statement?(
-          <section className="fin-card">
-            Unable to load party statement.
-          </section>
-        ):(
-
-          <section className="fin-card party-print-area">
-
-            <div className="party-statement-header">
-
-              <div>
-
-                <img src="/logo.png"
-                  alt="AIMA CONCERNS"/>
-
-                <p>AIMA CONCERNS · Accounts & Finance</p>
-
-                <h2>
-                  {partyProfile?.name||selected?.name||'Party '+party}
-                </h2>
-
-                <p>
-                  {type==='AR'
-                    ?'Customer Account Statement'
-                    :'Supplier Account Statement'}
-                </p>
-
-              </div>
-
-              <PartyStatementPrint/>
-
-            </div>
-
-            <div className="party-summary-grid">
-
-              <div>
-
-                <small>Total Invoiced</small>
-
-                <strong>
-                  PKR {money(statement.total_increase)}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <small>Total Credits / Settlements</small>
-
-                <strong>
-                  PKR {money(statement.total_decrease)}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <small>Outstanding Balance</small>
-
-                <strong>
-                  PKR {money(statement.balance)}
-                </strong>
-
-              </div>
-
-            </div>
-
-            <p className="party-warning">
-              New ERP transactions only.
-              Legacy opening balances not included.
-            </p>
-
-            <p>
-              Statement page {Math.floor(offset/50)+1}
-              · {statement.count} total transactions
-            </p>
-
-            <div className="party-table">
-
-              <table>
-
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Reference</th>
-                    <th>Invoice</th>
-                    <th>Transaction</th>
-                    <th>
-                      {type==='AR'?'Debit':'Credit'}
-                    </th>
-                    <th>
-                      {type==='AR'?'Credit':'Debit'}
-                    </th>
-                    <th>Balance</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-
-                  {(statement.rows as StatementRow[])
-                    .map((r,i)=>(
-
-                      <tr key={r.reference+'-'+i}>
-
-                        <td>{r.date}</td>
-                        <td>{r.reference}</td>
-                        <td>{r.invoice}</td>
-                        <td>{r.type}</td>
-
-                        <td>{money(r.increase)}</td>
-                        <td>{money(r.decrease)}</td>
-
-                        <td className="party-balance">
-                          {money(r.balance)}
-                        </td>
-
-                      </tr>
-
-                    ))}
-
-                  {!statement.rows.length&&(
-                    <tr>
-                      <td colSpan={7}>
-                        No ERP transactions recorded.
-                      </td>
-                    </tr>
-                  )}
-
-                </tbody>
-
-              </table>
-
-            </div>
-
-            {pagination(Number(statement.count))}
-
-            <small>
-              All amounts in PKR.
-              Printed statement covers this page only.
-            </small>
-
-          </section>
-
-        )}
-
-        </>
-
-      )}
-
+      {party&&<UnifiedPartyStatement party={party} name={partyProfile?.name||selected?.name||party}
+        code={partyProfile?.party_code||''} from={from} to={to} data={statement}/>}
     </div>
   )
 }

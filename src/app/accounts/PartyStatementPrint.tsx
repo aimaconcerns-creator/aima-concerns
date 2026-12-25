@@ -8,7 +8,7 @@ export default function PartyStatementPrint() {
       className="no-party-print"
       onClick={()=>window.print()}
     >
-      Print / Save Page as PDF
+      Print statement / Save PDF
     </button>
   )
 }

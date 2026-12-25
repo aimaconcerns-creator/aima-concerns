@@ -12,7 +12,7 @@ export default async function SalesReturnWorkspace() {
   const { data, error } = await supabase
     .from('finance_sales_returns')
     .select(
-      'id,return_number,invoice_number,customer_name,return_date,amount:amount::text,reason'
+      'id,return_number,invoice_number,customer_name,return_date,amount:amount::text,reason,retained_fee:retained_fee::text,paid_refund:paid_refund::text,refund_method,refund_reference,recipient_label'
     )
     .order('created_at', { ascending: false })
     .limit(50)

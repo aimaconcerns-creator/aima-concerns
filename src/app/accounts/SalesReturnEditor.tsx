@@ -8,6 +8,7 @@ import {
 } from './sales-return-actions'
 
 import './sales-invoices.css'
+import { splitReturn } from './refund-model'
 
 type Invoice = {
   id: string
@@ -17,10 +18,20 @@ type Invoice = {
   total: string
   returned: string
   remaining: string
+  min_date:string
+  outstanding: string
+  destinations: {id:string; method:string; label:string}[]
+  snapshot: string
+
 }
 
 type ReturnRecord = {
   id: string
+  retained_fee:string
+  paid_refund:string
+  refund_method:string
+  refund_reference:string|null
+  recipient_label:string|null
   return_number: string
   invoice_number: string
   customer_name: string
@@ -69,17 +80,24 @@ export default function SalesReturnEditor({
   const lock = useRef(false)
   const request = useRef('')
 
+  const [fee,setFee] = useState('0')
+  const [destination,setDestination] = useState('')
+  const [reference,setReference] = useState('')
+  const target=invoice?.destinations.find(x=>x.id===destination)
+  const split=(()=>{try{return invoice?splitReturn(amount,fee,invoice.remaining,invoice.outstanding):null}catch{return null}})()
+  const paid=!!split && split.refund!=='0.00'
   const entered = cents(amount)
   const available = cents(invoice?.remaining ?? '0')
 
   const valid =
     invoice !== null &&
+    split!==null && (!paid || (!!target && reference.trim().length>=3)) &&
     entered !== null &&
     entered > BigInt(0) &&
     available !== null &&
     entered <= available &&
     reason.trim().length >= 3 &&
-    date >= invoice.invoice_date &&
+    date >= invoice.min_date &&
     date <= today &&
     confirmed
 
@@ -90,6 +108,7 @@ export default function SalesReturnEditor({
     lock.current = true
     setBusy(true)
     setInvoice(null)
+    setFee('0'); setDestination(''); setReference(''); setReason('')
     setConfirmed(false)
     setAmount('')
     setNotice('')
@@ -101,6 +120,7 @@ export default function SalesReturnEditor({
 
       if (result.ok) {
         setInvoice(result.invoice)
+        setDate(today)
         setAmount(result.invoice.remaining)
       } else {
         setNotice(result.message)
@@ -116,10 +136,10 @@ export default function SalesReturnEditor({
 
   async function post() {
 
-    if (!valid || !invoice || lock.current) return
+    if (!valid || !invoice || !split || lock.current) return
 
     if (!window.confirm(
-      'Post this sales credit note? This creates a permanent accounting entry.'
+      'Post '+invoice.invoice_number+'? Reduce receivable by PKR '+money(split.offset)+(paid?' and refund PKR '+money(split.refund)+' via '+target?.label:'')+'. This is permanent.'
     )) return
 
     lock.current = true
@@ -133,7 +153,7 @@ export default function SalesReturnEditor({
         requestId: request.current,
         invoiceId: invoice.id,
         date,
-        amount,
+        amount:split.gross,fee:split.fee,destination:paid?destination:'',reference:paid?reference.trim():'',snapshot:invoice.snapshot,
         reason,
         confirmed,
       })
@@ -170,7 +190,7 @@ export default function SalesReturnEditor({
   }
 
   const filtered = returns.filter(r =>
-    `${r.return_number} ${r.invoice_number} ${r.customer_name}`
+    `${r.return_number} ${r.invoice_number} ${r.customer_name} ${r.refund_reference??""}`
       .toLowerCase().includes(search.toLowerCase())
   )
 
@@ -181,13 +201,13 @@ export default function SalesReturnEditor({
 
         <h2>New Sales Return</h2>
 
-        <p>Full or partial credit note against an unpaid invoice.</p>
+        <p>Review the unpaid balance and choose where to send any refundable amount.</p>
 
         {notice && (
           <p role="status" className="si-notice">{notice}</p>
         )}
 
-        <fieldset disabled={busy || uncertain}>
+        <fieldset disabled={busy || uncertain} onChangeCapture={e=>{const field: EventTarget = e.target; if (!(field instanceof HTMLInputElement && field.type === 'checkbox')) setConfirmed(false)}}>
 
           <label>Original Sales Invoice Number</label>
 
@@ -196,7 +216,7 @@ export default function SalesReturnEditor({
             <input
               placeholder="SI-000001"
               value={number}
-              onChange={e => setNumber(e.target.value)}
+              onChange={e => {setNumber(e.target.value);setInvoice(null);setConfirmed(false)}}
             />
 
             <button
@@ -218,10 +238,10 @@ export default function SalesReturnEditor({
               <p>Customer: {invoice.customer_name}</p>
               <p>Date: {invoice.invoice_date}</p>
               <p>Original total: PKR {money(invoice.total)}</p>
-              <p>Previous returns: PKR {money(invoice.returned)}</p>
+              <p>Prior gross returns: PKR {money(invoice.returned)}</p>
 
               <strong>
-                Available credit: PKR {money(invoice.remaining)}
+                Remaining gross return: PKR {money(invoice.remaining)}
               </strong>
 
             </div>
@@ -234,14 +254,14 @@ export default function SalesReturnEditor({
                 <input
                   type="date"
                   value={date}
-                  min={invoice.invoice_date}
+                  min={invoice.min_date}
                   max={today}
                   onChange={e => setDate(e.target.value)}
                 />
               </label>
 
               <label>
-                Return Amount (PKR)
+                Gross return (PKR)
                 <input
                   inputMode="decimal"
                   value={amount}
@@ -251,14 +271,32 @@ export default function SalesReturnEditor({
 
               <div>
                 <button
-                  onClick={() => setAmount(invoice.remaining)}>
+                  onClick={() => {setAmount(invoice.remaining);setConfirmed(false)}}>
                   Full Return
                 </button>
               </div>
 
             </div>
 
-            <label style={{ marginTop: 20 }}>
+            <label>Cancellation charge retained (PKR)
+              <input inputMode="decimal" value={fee} onChange={e=>setFee(e.target.value)}/>
+            </label>
+            <p>Unpaid balance: PKR {money(invoice.outstanding)}</p>
+            {split?<section style={{padding:16,background:'#eff8f5',borderRadius:12}}>
+              <p>Net credit: PKR {money(split.net)}</p>
+              <p>Adjust receivable: PKR {money(split.offset)}</p>
+              <strong>Refund: PKR {money(split.refund)}</strong>
+              {paid&&<>
+                <label>Refund destination<select value={destination} onChange={e=>setDestination(e.target.value)}>
+                <option value="">Choose verified destination</option>
+                {invoice.destinations.map(d=><option key={d.id} value={d.id}>{d.label}</option>)}
+                </select></label>
+                {!invoice.destinations.length&&<p>No eligible destination. Review party links and payment records.</p>}
+                <label>Unique refund reference<input maxLength={150} value={reference} onChange={e=>setReference(e.target.value)}/></label>
+                {target&&['Cash','Bank'].includes(target.method)&&<p>This records an external payout. It does not transfer funds.</p>}
+              </>}
+            </section>:<p role="alert">Check the gross amount and cancellation charge.</p>}
+            <label>
               Return Reason
               <textarea
                 rows={3}
@@ -277,9 +315,7 @@ export default function SalesReturnEditor({
               />
 
               <span>
-                I confirm that this invoice is unpaid,
-                the return is genuine, and no cash or
-                bank refund is being issued.
+                I verified the return, amounts and recipient, checked for prior refunds and confirmed any external payout.
               </span>
 
             </label>
@@ -330,7 +366,7 @@ export default function SalesReturnEditor({
                 <th>Invoice No.</th>
                 <th>Date</th>
                 <th>Customer</th>
-                <th>Amount</th>
+                <th>Net credit</th><th>Retained fee</th><th>Refund</th>
                 <th>Reason</th>
               </tr>
             </thead>
@@ -344,13 +380,15 @@ export default function SalesReturnEditor({
                   <td>{r.return_date}</td>
                   <td>{r.customer_name}</td>
                   <td>PKR {money(r.amount)}</td>
+                  <td>PKR {money(r.retained_fee)}</td>
+                  <td>{r.recipient_label||r.refund_method}<br/>PKR {money(r.paid_refund)}<br/>{r.refund_reference}</td>
                   <td>{r.reason}</td>
                 </tr>
               ))}
 
               {!filtered.length && (
                 <tr>
-                  <td colSpan={6}>No sales returns found.</td>
+                  <td colSpan={8}>No sales returns found.</td>
                 </tr>
               )}
 

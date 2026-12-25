@@ -17,13 +17,13 @@ export async function findReturnInvoice(number: string) {
   const { supabase } = await session()
 
   const { data, error } = await supabase.rpc(
-    'finance_get_return_invoice',
+    'finance_return_review_17t',
     { p_number: number }
   )
 
   if (error) return {
     ok: false as const,
-    message: 'Unable to search invoice.',
+    message: error.message==='Costed ticket requires inventory review.' ? error.message : 'Unable to search invoice.',
   }
 
   if (!data) return {
@@ -41,6 +41,10 @@ export async function findReturnInvoice(number: string) {
       total: string
       returned: string
       remaining: string
+      min_date: string
+      outstanding: string
+      destinations: {id:string;method:string;label:string}[]
+      snapshot: string
     },
   }
 }
@@ -50,6 +54,10 @@ export async function postSalesReturn(input: {
   invoiceId: string
   date: string
   amount: string
+  fee:string
+  reference:string
+  destination:string
+  snapshot:string
   reason: string
   confirmed: boolean
 }) {
@@ -57,20 +65,24 @@ export async function postSalesReturn(input: {
   const { supabase } = await session()
 
   const { data, error } = await supabase.rpc(
-    'finance_post_sales_return',
+    'finance_return_post_17t',
     {
-      p_request_id: input.requestId,
-      p_invoice_id: input.invoiceId,
+      p_request: input.requestId,
+      p_invoice: input.invoiceId,
       p_date: input.date,
-      p_amount: input.amount,
+      p_gross: input.amount, p_fee:input.fee, p_route:input.destination, p_reference:input.reference,p_snapshot:input.snapshot,
       p_reason: input.reason,
-      p_confirm_unpaid: input.confirmed,
+      p_confirm: input.confirmed,
     }
   )
 
   if (error || !data?.return_number) {
 
     const messages = [
+      'Reload invoice and review balances.',
+      'Check refund destination and reference.',
+      'Costed ticket requires inventory review.',
+      'Return no longer matches invoice.',
       'Invalid return details.',
       'Return request already used.',
       'Original invoice not found.',
@@ -84,7 +96,7 @@ export async function postSalesReturn(input: {
         ? error.message
         : error?.code === '55000'
           ? 'Posting blocked. Check the accounting period.'
-          : 'Unable to post sales return.',
+          : error?.code==='23505' ? 'Reference or request already used. Check the register.' : 'Posting unconfirmed. Check the register before retrying.',
     }
   }
 

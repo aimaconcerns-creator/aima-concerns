@@ -1,3 +1,4 @@
+import OpeningReview from './OpeningReview'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import JournalVouchers from './JournalVouchers'
 import type { Voucher, Reversal } from './voucher-actions'
@@ -67,7 +68,13 @@ export default async function VoucherWorkspace() {
     day: '2-digit',
   }).format(new Date())
 
+  const funds = await supabase.from('finance_money_accounts')
+    .select('id,name,account_type', { count: 'exact' })
+    .eq('is_active',true).eq('currency','PKR').order('name')
   return (
+    <>
+    <OpeningReview accounts={accounts.data} periods={periods.data} today={today}
+      funds={funds.error || funds.count !== funds.data?.length ? null : funds.data} />
     <JournalVouchers
       accounts={accounts.data}
       periods={periods.data}
@@ -75,5 +82,6 @@ export default async function VoucherWorkspace() {
       reversals={reversals}
       today={today}
     />
+    </>
   )
 }

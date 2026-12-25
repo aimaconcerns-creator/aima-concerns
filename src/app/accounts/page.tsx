@@ -156,7 +156,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      auditKind?: string; report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -353,7 +353,7 @@ export default async function AccountsPage({
                 </Link>
               </div>
 
-              {current.id === 'reports' ? <FinancialReports17P filters={params}/> : current.id === 'agencies' ? <AgencyRegister17O filters={params}/> : current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
+              {current.id === 'audit' ? <AuditRegister17Q filters={params}/> : current.id === 'reports' ? <FinancialReports17P filters={params}/> : current.id === 'agencies' ? <AgencyRegister17O filters={params}/> : current.id === 'wallets' ? <WalletRegister17N filters={params}/> : current.id === 'vouchers' ? (
                 <VoucherWorkspace />
               ) : current.id === 'ledger' ? (
                 <LedgerWorkspace filters={params} />
@@ -570,5 +570,44 @@ async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;r
  <button type="submit">View report</button>
  </form>
  {await render()}
+ </section>
+}
+
+async function AuditRegister17Q({filters}:{filters:{auditKind?:string;q?:string;from?:string;to?:string;offset?:string}}) {
+ const kinds=['All','Journal','Reversal','Period','Party','Agency','Agency ledger','Top-up']
+ const kind=kinds.find(k=>k===filters.auditKind)||'All'
+ const q=String(filters.q||'').trim().slice(0,100)
+ const from=String(filters.from||''),to=String(filters.to||'')
+ const offset=Math.min(1000000,Math.max(0,Math.floor(Number(filters.offset)||0)))
+ const url=(n:number)=>'/accounts?'+new URLSearchParams({section:'audit',auditKind:kind,q,from,to,offset:String(n)})
+ const db=await createClient()
+ const {data,error}=await db.rpc('finance_audit_register_17q',{p_kind:kind,p_query:q,p_from:from||null,p_to:to||null,p_offset:offset})
+ type EventRow={dt:string|null;staff_name:string;actor:string|null;kind:string;event_id:string;ref:string|null;action:string;detail:string|null}
+ return <section className="fin-card audit17q">
+ <style>{`
+ .audit17q{padding:24px;color:#103c42;font-size:14px}.audit17q form{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:22px}.audit17q label{display:grid;gap:6px;font-size:12px;font-weight:600}.audit17q :is(input,select,button){font:inherit;border:1px solid #ccdcd9;border-radius:8px;padding:10px;background:white;color:#103c42}.audit17q button{background:#14645e;color:white;cursor:pointer}.audit17q a{padding:10px;color:#14645e;font-weight:600}.audit17q table{width:100%;border-collapse:collapse;min-width:770px}.audit17q :is(th,td){text-align:left;vertical-align:top;padding:14px 10px;border-bottom:1px solid #e1eae7;overflow-wrap:anywhere;max-width:320px}.audit17q th{background:#eef6f4}.audit17q small{display:block;color:#526d71;margin-top:5px}.audit17q p{margin:16px 0}.audit17q summary{cursor:pointer}
+ `}</style>
+ <form action="/accounts" method="get" key={url(0)}>
+ <input type="hidden" name="section" value="audit"/>
+ <label>Activity<select name="auditKind" defaultValue={kind}>{kinds.map(k=><option key={k}>{k}</option>)}</select></label>
+ <label>Search<input name="q" maxLength={100} defaultValue={q} placeholder="Staff, action or reference"/></label>
+ <label>From<input type="date" name="from" defaultValue={from}/></label>
+ <label>To<input type="date" name="to" defaultValue={to}/></label>
+ <button type="submit">Apply filters</button><Link href="/accounts?section=audit">Clear</Link>
+ </form>
+ {from&&to&&from>to?<p role="alert">Start date must be on or before the end date.</p>:error||!Array.isArray(data?.rows)?<p role="alert">Audit records could not be loaded. Check finance access and database setup.</p>:<>
+ <p>{data.total} recorded events · Pakistan time · Read only</p>
+ <div style={{overflowX:'auto'}}><table><thead><tr>{['Date and time','Staff','Activity','Reference','Details'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{data.rows.map((r:EventRow)=><tr key={r.kind+r.event_id}>
+ <td>{r.dt?new Date(r.dt).toLocaleString('en-GB',{timeZone:'Asia/Karachi'}):'Unrecorded'}</td>
+ <td>{r.staff_name}{r.actor&&r.actor!==r.staff_name&&<details><summary>Staff ID</summary><small>{r.actor}</small></details>}</td>
+ <td><strong>{r.action}</strong><small>{r.kind}</small></td>
+ <td>{r.ref||'—'}<details><summary>Record ID</summary><small>{r.event_id}</small></details></td>
+ <td>{r.detail||'—'}</td></tr>)}</tbody></table></div>
+ {!data.rows.length&&<p>No matching activity.</p>}
+ {offset>0&&<Link href={url(Math.max(0,offset-30))}>Previous</Link>}
+ {offset+30<data.total&&<Link href={url(offset+30)}>Next</Link>}
+ <small>Names reflect current profiles. A top-up review and its journal posting are separate events.</small>
+ </>}
  </section>
 }

@@ -53,13 +53,6 @@ const groups = [
   },
 ]
 
-const metrics = [
-  { name: 'Total Sales', note: 'Sales revenue', symbol: '↗' },
-  { name: 'Total Purchases', note: 'Procurement costs', symbol: '↙' },
-  { name: 'Receivables', note: 'Outstanding collections', symbol: '↓' },
-  { name: 'Payables', note: 'Outstanding settlements', symbol: '↑' },
-]
-
 async function logout() {
   'use server'
 
@@ -245,100 +238,7 @@ export default async function AccountsPage({
                 <span className="fin-currency">PKR · Base currency</span>
               </div>
 
-              <div className="fin-metrics">
-                {metrics.map(metric => (
-                  <div className="fin-card fin-metric" key={metric.name}>
-                    <div className="fin-metric-top">
-                      <span>{metric.name}</span>
-                      <span className="fin-symbol">{metric.symbol}</span>
-                    </div>
-                    <strong>PKR —</strong>
-                    <small>{metric.note}</small>
-                    <div className="fin-metric-status">Not connected</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="fin-shortcuts">
-                <Link href="/accounts?section=sales" className="fin-shortcut">
-                  <div>
-                    <small>REVENUE MANAGEMENT</small>
-                    <h2>Sales</h2>
-                    <p>Invoices, collections and service sales</p>
-                  </div>
-                  <span>→</span>
-                </Link>
-
-                <Link href="/accounts?section=purchases" className="fin-shortcut">
-                  <div>
-                    <small>PROCUREMENT MANAGEMENT</small>
-                    <h2>Purchases</h2>
-                    <p>Supplier invoices, inventory and costs</p>
-                  </div>
-                  <span>→</span>
-                </Link>
-              </div>
-
-              <div className="fin-panels">
-                <section className="fin-card">
-                  <div className="fin-card-heading">
-                    <h2>Cash Flow Overview</h2>
-                    <p>Cash inflows and outflows</p>
-                  </div>
-
-                  <div className="fin-chart">
-                    <div className="fin-chart-message">
-                      Financial data not connected
-                    </div>
-                  </div>
-                </section>
-
-                <section className="fin-card">
-                  <div className="fin-card-heading">
-                    <h2>Financial Position</h2>
-                    <p>Current account balances</p>
-                  </div>
-
-                  {['Cash in Hand', 'Bank Balance',
-                    'Customer Receivables', 'Supplier Payables',
-                    'Net Financial Position'].map(label => (
-                    <div className="fin-balance" key={label}>
-                      <span>{label}</span>
-                      <strong>—</strong>
-                    </div>
-                  ))}
-                </section>
-              </div>
-
-              <section className="fin-card fin-transactions">
-                <div className="fin-card-heading">
-                  <h2>Recent Transactions</h2>
-                  <p>Latest financial activity across all services</p>
-                </div>
-
-                <div className="fin-table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Reference</th>
-                        <th>Party</th>
-                        <th>Type</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td colSpan={7} className="fin-empty">
-                          Awaiting financial ledger integration
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+              <Overview17R/>
             </>
           ) : (
             <>
@@ -610,4 +510,73 @@ async function AuditRegister17Q({filters}:{filters:{auditKind?:string;q?:string;
  <small>Names reflect current profiles. A top-up review and its journal posting are separate events.</small>
  </>}
  </section>
+}
+
+async function Overview17R(){
+ const db=await createClient()
+ const {data:d,error}=await db.rpc('finance_overview_17r')
+ if(error||d?.valid!==true||!Array.isArray(d.months)||d.months.length!==6) return <section className="fin-card" role="alert" style={{padding:24}}>Overview unavailable. Check the ledger, finance access and dashboard database function.</section>
+ const money=(value:string)=>{
+   const [whole,f='']=String(value).split('.')
+   return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+f.padEnd(2,'0')
+ }
+ type Month={m:string;incoming:string;outgoing:string;revenue:string;costs:string}
+ const series:Month[]=d.months
+ const chart=(title:string,a:'incoming'|'revenue',b:'outgoing'|'costs',one:string,two:string)=>{
+   const peak=Math.max(1,...series.flatMap(x=>[Math.abs(Number(x[a])),Math.abs(Number(x[b]))]))
+   const negative=series.some(x=>Number(x[a])<0||Number(x[b])<0)
+   return <section className="fin-card"><h2>{title}</h2>
+    <div className="row17"><span>Month</span><strong style={{color:'#17675f'}}>{one}</strong><strong style={{color:'#925909'}}>{two}</strong></div>
+    {series.map(x=><div className="row17" key={x.m}>
+     <span>{new Date(x.m+'T00:00:00Z').toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'})}</span>
+     {([a,b] as const).map((k,i)=>{
+       const v=Number(x[k]),width=Math.abs(v)/peak*(negative?50:100)
+       return <div key={k}>{money(x[k])}<div style={{background:'#eef3f2',height:6,marginTop:5,position:'relative'}}>
+        {negative&&<span style={{position:'absolute',left:'50%',height:6,borderLeft:'1px solid #536863'}}/>}
+        <div style={{position:'absolute',left:(negative?50-(v<0?width:0):0)+'%',width:width+'%',height:6,background:i?'#c68a31':'#21776d'}}/>
+       </div></div>
+     })}
+    </div>)}
+    <small>{a==='incoming'?'Net cash and bank movement per journal. Transfers and opening balances excluded.':'Costs include cost of sales and operating expenses.'}</small>
+   </section>
+ }
+ return <div className="ov17">
+ <style>{`
+ .ov17{display:grid;gap:18px;min-width:0;color:#103c42;font-size:14px;font-variant-numeric:tabular-nums}
+ .ov17 .fin-card{padding:22px;min-width:0;overflow-wrap:anywhere}
+ .ov17 a{color:inherit;text-decoration:none}.ov17 a:hover{text-decoration:underline}
+ .ov17 .tiles17,.ov17 .panels17{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+ .ov17 .panels17{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ov17 h2{font-size:17px;margin:0 0 14px}.ov17 .tiles17 strong{display:block;font-size:clamp(18px,1.55vw,26px);margin:14px 0;color:#17675f}
+ .ov17 small{color:#526d71;display:block;line-height:1.55;margin-top:10px}
+ .ov17 .row17,.ov17 .pair17{display:grid;grid-template-columns:60px 1fr 1fr;gap:10px;border-bottom:1px solid #e6eeed;padding:11px 0;text-align:right;font-size:13px}
+ .ov17 .row17>*:first-child,.ov17 .pair17>*:first-child{text-align:left}
+ .ov17 .pair17{grid-template-columns:1fr 1fr}
+ .ov17 table{width:100%;border-collapse:collapse;min-width:550px}.ov17 :is(th,td){text-align:left;border-bottom:1px solid #e6eeed;padding:12px 6px}.ov17 :is(th,td):last-child{text-align:right}
+ @media(max-width:1100px){.ov17 .tiles17{grid-template-columns:repeat(2,minmax(0,1fr))}.ov17 .panels17{grid-template-columns:minmax(0,1fr)}}
+ @media(max-width:540px){.ov17 .tiles17{grid-template-columns:minmax(0,1fr)}.ov17 .fin-card{padding:14px}}
+ `}</style>
+ <div>Posted journals through {d.asof} · Pakistan time · PKR</div>
+ {d.count===0&&<div className="fin-card">No posted journals through this date. Opening balances and unposted bookings are excluded until posted.</div>}
+ <div className="tiles17">
+ {([['Net sales','sales','sales'],['Net purchases','purchases','purchases'],['Receivables','ar','receivables'],['Payables','ap','payables']] as const).map(([title,k,path],i)=>
+ <Link className="fin-card" key={k} href={'/accounts?section='+path}>{title}<strong>{money(d[k])}</strong><small>{i<2?'Month to date · after returns':'Net ledger balance'}</small></Link>)}
+ </div>
+ <div className="panels17">{chart('Cash flow','incoming','outgoing','In','Out')}{chart('Revenue and costs','revenue','costs','Revenue','Costs')}</div>
+ <div className="panels17">
+ <section className="fin-card"><h2>Ledger balances</h2>
+ {([['Cash in hand','cash','bank'],['Bank accounts','bank','bank'],['Customer wallet liability','wallet','wallets']] as const).map(([title,k,path])=>
+ <Link key={k} className="pair17" href={'/accounts?section='+path}><span>{title}</span><strong>{money(d[k])}</strong></Link>)}
+ <small>Wallet liability is the posted balance of account 2210. Historical wallet balances may differ.</small></section>
+ <section className="fin-card"><h2><Link href="/accounts?section=agencies">Agency accounts →</Link></h2>
+ {d.agencies.map((r:{currency:string;accounts:number;balance:string})=><div className="pair17" key={r.currency}><span>{r.accounts} accounts · {r.currency}</span><strong>{r.balance==null?'Unavailable':money(r.balance)}</strong></div>)}
+ {!d.agencies.length&&<p>No agency accounts recorded.</p>}
+ <small>Current agency balances by currency, including frozen accounts. Separate from posted ledger totals.</small></section>
+ </div>
+ <section className="fin-card"><h2>Recent postings</h2>
+ {d.recent.length?<div style={{overflowX:'auto'}}><table><thead><tr><th>Journal date</th><th>Reference</th><th>Type</th><th>Amount (PKR)</th></tr></thead><tbody>
+ {d.recent.map((r:{id:string;journal_date:string;source_reference:string;source_type:string;amount:string})=><tr key={r.id}><td>{r.journal_date}</td><td>{r.source_reference}</td><td>{r.source_type}</td><td>{money(r.amount)}</td></tr>)}
+ </tbody></table></div>:<p>No posted transactions yet.</p>}
+ <small><Link href="/accounts?section=ledger">General Ledger →</Link> · <Link href="/accounts?section=reports">Financial Reports →</Link> · <Link href="/accounts?section=audit">Audit Logs →</Link></small>
+ </section></div>
 }

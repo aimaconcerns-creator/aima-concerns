@@ -149,7 +149,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      customerCode?: string; partyCode?: string; linkError?: string; auditKind?: string; report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      receiptResult?: string; agencyNo?: string; createParty?: string; customerCode?: string; partyCode?: string; linkError?: string; auditKind?: string; report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -341,20 +341,22 @@ async function WalletRegister17N({filters}: {filters:{customerCode?:string;party
   </section>
 }
 
-async function AgencyRegister17O({filters}: {filters:{q?:string;offset?:string;agencyView?:string}}) {
-  const view = filters.agencyView === 'history' || filters.agencyView === 'audit' ? filters.agencyView : 'balances'
+async function AgencyRegister17O({filters}: {filters:{receiptResult?:string;agencyNo?:string;createParty?:string;partyCode?:string;linkError?:string;q?:string;offset?:string;agencyView?:string}}) {
+  const view = filters.agencyView==='deposits'?'deposits':filters.agencyView === 'history' || filters.agencyView === 'audit' ? filters.agencyView : 'balances'
   const q = String(filters.q || '').trim().slice(0,100)
   const offset = Math.min(2000000000,Math.max(0,Math.floor(Number(filters.offset)||0)))
   const db = await createClient()
-  const {data,error} = await db.rpc('finance_agency_register_17o',{p_query:q,p_offset:offset,p_view:view})
+  const {data,error} = view==='deposits'?{data:null,error:null}:await db.rpc('finance_agency_register_17o',{p_query:q,p_offset:offset,p_view:view})
   const url = (v:string,n=0) => '/accounts?' + new URLSearchParams({section:'agencies',agencyView:v,q,offset:String(n)})
   const cell = {padding:'14px 10px',borderBottom:'1px solid #e5edeb',textAlign:'left' as const}
   const link = {padding:'10px 14px',borderRadius:8,textDecoration:'none',fontWeight:600}
   return <section className="fin-card" style={{padding:22,color:'#103c42',fontSize:14}}>
     <nav style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-      {[['balances','Balances'],['history','Agency ledger'],['audit','Limit & freeze changes']].map(([id,title])=>
+      {[['balances','Balances'],['deposits','Deposit receipts'],['history','Agency ledger'],['audit','Limit & freeze changes']].map(([id,title])=>
         <Link key={id} href={url(id)} style={{...link,background:view===id?'#103c42':'#eef6f4',color:view===id?'white':'#236861'}}>{title}</Link>)}
     </nav>
+    {view==='deposits'?<AgencyDeposits17V2 q={q} offset={offset} result={filters.receiptResult}/>:<>
+    {view==='balances'&&<AgencyLink17V filters={filters}/>}
     <form action="/accounts" method="get" style={{display:'flex',gap:8,margin:'22px 0',flexWrap:'wrap'}}>
       <input type="hidden" name="section" value="agencies"/><input type="hidden" name="agencyView" value={view}/>
       <input key={q} name="q" defaultValue={q} maxLength={100} placeholder="Agency name, number or reference" aria-label="Search agencies" style={{flex:1,minWidth:150,padding:12,border:'1px solid #ccdcd9',borderRadius:8}}/>
@@ -373,6 +375,7 @@ async function AgencyRegister17O({filters}: {filters:{q?:string;offset?:string;a
       {!data.rows.length && <p>No matching records.</p>}
       {offset>0&&<Link style={link} href={url(view,Math.max(0,offset-25))}>Previous</Link>}
       {offset+25<data.total&&<Link style={link} href={url(view,offset+25)}>Next</Link>}
+    </>}
     </>}
   </section>
 }
@@ -616,4 +619,85 @@ async function PartyLink17S({filters}:{filters:{customerCode?:string;partyCode?:
  <button type="submit" style={{margin:10,padding:10,background:'#17675f',color:'white',borderRadius:8}}>Confirm link</button>
  </form>}
  </section>
+}
+
+async function AgencyLink17V({filters}:{filters:{agencyNo?:string;partyCode?:string;createParty?:string;linkError?:string}}){
+ const agency=String(filters.agencyNo||'').trim().slice(0,19)
+ const code=String(filters.partyCode||'').trim().slice(0,100)
+ const make=filters.createParty==='yes'
+ const client=await createClient()
+ const args={p_number:agency,p_code:code,p_create:make}
+ const check=agency?await client.rpc('finance_link_agency_17v',{...args,p_confirm:false,p_snapshot:null}):null
+ const state=check?.data?.state
+ const snap=check?.data?.snapshot
+ async function confirm(form:FormData){
+   'use server'
+   if(!snap||state!=='preview'||form.get('verified')!=='yes')return
+   const db=await createClient()
+   const {data,error}=await db.rpc('finance_link_agency_17v',{...args,p_confirm:true,p_snapshot:snap})
+   const params=new URLSearchParams({section:'agencies',agencyNo:agency})
+   if(error||data?.state!=='linked')params.set('linkError','1')
+   redirect('/accounts?'+params.toString())
+ }
+ const btn={background:'#155e58',color:'white',padding:'10px 14px',borderRadius:8}
+ const safe=['Check agency number and party code.','Select an unused Travel Agent party.','Name exists. Check Party Management for the correct code.','Use a party code or create a new party, not both.']
+ return <section style={{margin:'18px 0',padding:18,background:'#eef6f4',borderRadius:12}}>
+ <strong>Agency accounting link</strong>
+ <p style={{margin:'12px 0'}}>Enter the agency number shown below. Use a Travel Agent code from <Link href="/accounts?section=parties">Party Management</Link> or preview a new party.</p>
+ {snap?<Link href="/accounts?section=agencies">Clear selection</Link>:<form action="/accounts" method="get" key={JSON.stringify(args)} style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center'}}>
+ <input name="section" type="hidden" value="agencies"/>
+ <input name="agencyNo" required inputMode="numeric" pattern="[0-9]+" maxLength={19} defaultValue={agency} placeholder="Agency number" aria-label="Agency number" style={{padding:10}}/>
+ <input name="partyCode" maxLength={100} defaultValue={code} placeholder="Party code (optional)" aria-label="Party code" style={{padding:10}}/>
+ <label><input type="checkbox" name="createParty" value="yes" defaultChecked={make}/> Create new Travel Agent party</label>
+ <button style={btn}>Preview</button></form>}
+ {filters.linkError&&<p role="alert">Save unconfirmed. Review the current link before retrying.</p>}
+ {check?.error&&<p role="alert">{safe.includes(check.error.message)?check.error.message:'Unable to check link. Verify finance access and database setup.'}</p>}
+ {state==='unlinked'&&<p>{check?.data?.agency} · No accounting party linked.</p>}
+ {snap&&<p style={{margin:'12px 0'}}><strong>{state==='linked'?'Linked':'Proposed'}</strong> · {snap.agency} ({agency}) → {snap.party} ({snap.code||'new Travel Agent'})</p>}
+ {state==='preview'&&snap&&<form action={confirm}>
+ {make&&<p>The new profile uses the agency name, zero payment days and zero profile credit. The portal credit limit stays unchanged.</p>}
+ <label><input required type="checkbox" name="verified" value="yes"/> I verified the agency and checked for duplicate parties. This link cannot be undone here.</label>
+ <button style={{...btn,margin:10}}>{make?'Create and link':'Confirm link'}</button></form>}
+ </section>
+}
+
+async function AgencyDeposits17V2({q,offset,result}:{q:string;offset:number;result?:string}){
+ const db=await createClient()
+ const [entries,accounts]=await Promise.all([
+ db.rpc('finance_agency_deposits_17v2',{p_query:q,p_offset:offset}),
+ db.from('finance_money_accounts').select('id,name,account_type').eq('is_active',true).order('name')
+ ])
+ const url=(n:number)=>'/accounts?'+new URLSearchParams({section:'agencies',agencyView:'deposits',q,offset:String(n)})
+ async function record(form:FormData){
+  'use server'
+  const client=await createClient()
+  const {data,error}=await client.rpc('finance_agency_receipt_17v2',{p_entry:String(form.get('entry')),p_account:String(form.get('account')),p_snapshot:String(form.get('snapshot')),p_confirm:form.get('verified')==='yes'})
+  const params=new URLSearchParams({section:'agencies',agencyView:'deposits',q,offset:String(offset),receiptResult:error||!data?(error?.code==='55000'?'period':'failed'):String(data)})
+  redirect('/accounts?'+params.toString())
+ }
+ type Entry={id:string;name:string;number:string;party:string;ref:string;amount:string;date:string;state:string;receipt:string;account:string;snapshot:string}
+ const style={padding:10,border:'1px solid #cddedb',borderRadius:8}
+ return <>
+ <form method="get" action="/accounts" style={{display:'flex',gap:8,margin:'18px 0',flexWrap:'wrap'}}>
+ <input type="hidden" name="section" value="agencies"/><input type="hidden" name="agencyView" value="deposits"/>
+ <input style={style} key={q} name="q" defaultValue={q} maxLength={100} aria-label="Search deposits" placeholder="Agency or reference"/>
+ <button style={style}>Search</button><Link href="/accounts?section=agencies&agencyView=deposits">Clear</Link></form>
+ <p>Record verified deposits already credited by Admin. Posting leaves the agency balance unchanged.</p>
+ {result&&<p role="status">{/^ARV-\d+$/.test(result)?'Check receipt '+result+' below.':result==='period'?'Check the accounting period for the deposit date.':'Posting unconfirmed. Reload and verify the receipt and reference before retrying.'}</p>}
+ {entries.error||!Array.isArray(entries.data)?<p role="alert">Deposit register unavailable. Check the database setup and finance access.</p>:<>
+ {!entries.data.length&&<p>No matching agency deposits.</p>}
+ {entries.data.slice(0,25).map((r:Entry)=><article key={r.id} style={{...style,padding:16,marginTop:14,overflowWrap:'anywhere'}}>
+ <strong>{r.name} · {r.number} · PKR {r.amount.replace(/\B(?=(\d{3})+(?!\d))/g,',')}</strong>
+ <p>{r.date} · {r.ref} · {r.party||'No party'} · {r.state}</p>
+ {r.receipt&&<strong>{r.receipt} · {r.account}</strong>}
+ {r.state==='Ready'&&(accounts.error||!accounts.data?.length?<p>Check active cash and bank accounts.</p>:<form key={r.snapshot} action={record} style={{display:'grid',gap:10}}>
+ <input type="hidden" name="entry" value={r.id}/><input type="hidden" name="snapshot" value={r.snapshot}/>
+ <select style={style} required name="account" defaultValue="" aria-label="Receiving account"><option value="">Select receiving account</option>{accounts.data.map((a:{id:string;name:string;account_type:string})=><option key={a.id} value={a.id}>{a.account_type} · {a.name}</option>)}</select>
+ <label><input type="checkbox" name="verified" required value="yes"/> I verified the funds, date and reference. This deposit has no previous receipt or opening balance entry.</label>
+ <button style={{...style,background:'#145e58',color:'white'}}>Post agency receipt</button></form>)}
+ </article>)}
+ {offset>0&&<Link href={url(Math.max(0,offset-25))}>Previous </Link>}
+ {entries.data.length>25&&<Link href={url(offset+25)}>Next</Link>}
+ </>}
+ </>
 }

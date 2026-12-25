@@ -4,6 +4,8 @@ import { getStaffSession } from '@/lib/dashboard-staff-session'
 
 export type JournalLine = {
   account_code: number
+  jv_party_id?: string | null
+  jv_party_name?: string | null
   debit: string
   credit: string
   description: string
@@ -82,6 +84,8 @@ function safeError(message: string) {
     'Journal contains an invalid posting account.',
     'Invalid journal request.',
     'Invalid journal line values.',
+    'Party account not found.',
+    'Choose a party for each receivable or payable line only.',
     'Request ID has already been used.',
     'This journal has already been reversed.',
     'Only posted journals may be reversed.',
@@ -126,6 +130,10 @@ export async function mutateVoucher(input: Mutation): Promise<{
   }
 
   if (input.kind === 'post') {
+    const ready = await supabase.from('finance_journal_lines')
+      .select('jv_party_id,jv_party_name').limit(0)
+    if (ready.error) return {ok:false,message:'Journal party setup unavailable. No journal submitted.'}
+
 
     const { error } = await supabase.rpc(
       'finance_post_manual_journal',
@@ -184,7 +192,7 @@ export async function loadVoucher(
       .single(),
 
     supabase.from('finance_journal_lines')
-      .select('account_code,debit::text,credit::text,description')
+      .select('account_code,debit::text,credit::text,description,jv_party_id,jv_party_name')
       .eq('journal_id', id)
       .order('line_number')
       .limit(101),

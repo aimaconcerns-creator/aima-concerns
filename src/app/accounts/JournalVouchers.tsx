@@ -10,7 +10,14 @@ import {
   type Reversal,
   type VoucherDetail,
 } from './voucher-actions'
+import PartyAutocomplete from './PartyAutocomplete'
 import './journal-vouchers.css'
+
+function partySide(code:number) {
+  if (code===1200 || code===1210) return 'Receivable'
+  if (code===2100 || code===2110) return 'Payable'
+  return ''
+}
 
 type Account = {
   code: number
@@ -110,6 +117,7 @@ export default function JournalVouchers({
     const c = cents(line.credit)
 
     return postingAccounts.some(a => a.code === line.account_code)
+      && Boolean(partySide(line.account_code)) === Boolean(line.jv_party_id)
       && d !== null && c !== null
       && (
         (d > BigInt(0) && c === BigInt(0)) ||
@@ -176,10 +184,16 @@ export default function JournalVouchers({
       !date || date > today
     ) return
 
-    if (!window.confirm('Post this balanced journal voucher?')) return
+    const summary = lines.filter(l => l.jv_party_id).map(l =>
+      partySide(l.account_code)+' · '+l.jv_party_name+' · '+
+      ((cents(l.debit)??BigInt(0))>BigInt(0)?'Debit '+l.debit:'Credit '+l.credit)
+    )
+    if (!window.confirm(['Post this balanced journal voucher?', ...summary].join('\n'))) return
 
     const normalized = lines.map(line => ({
-      ...line,
+      account_code: line.account_code,
+      description: line.description,
+      jv_party_id: line.jv_party_id ?? null,
       debit: line.debit.trim() || '0',
       credit: line.credit.trim() || '0',
     }))
@@ -316,7 +330,8 @@ export default function JournalVouchers({
         <div className="jv-heading">
           <div>
             <h2>New Journal Voucher</h2>
-            <p>Direct posting · PKR · Double-entry accounting</p>
+            <p>Choose a receivable or payable account to search for a party on that line. Journal entries update statements without settling invoices.</p>
+            <style>{'.jv .party-autocomplete-results{position:static;max-height:190px;margin-top:4px}.jv .party-autocomplete{margin-top:6px;min-width:245px}'}</style>
           </div>
         </div>
 
@@ -347,7 +362,7 @@ export default function JournalVouchers({
             <table>
               <thead>
                 <tr>
-                  <th>Account</th>
+                  <th>Account / Party</th>
                   <th>Line description</th>
                   <th>Debit (PKR)</th>
                   <th>Credit (PKR)</th>
@@ -363,16 +378,30 @@ export default function JournalVouchers({
                       <select
                         value={line.account_code || ''}
                         onChange={e => updateLine(index, {
-                          account_code: Number(e.target.value)
+                          account_code: Number(e.target.value), jv_party_id:null, jv_party_name:null
                         })}
                       >
                         <option value="">Select account</option>
-                        {postingAccounts.map(a => (
-                          <option key={a.code} value={a.code}>
-                            {a.code} · {a.name}
-                          </option>
-                        ))}
+                        {['Receivable','Payable',''].map(side=>{
+                          const group=postingAccounts.filter(a=>partySide(a.code)===side)
+                          return group.length>0 && <optgroup key={side||'other'} label={side?side+' · Party required':'Other accounts'}>
+                            {group.map(a=><option key={a.code} value={a.code}>
+                              {a.code} · {a.name}
+                            </option>)}
+                          </optgroup>
+                        })}
                       </select>
+                      {partySide(line.account_code) && <>
+                        <small>{partySide(line.account_code)} · Party required</small>
+                        <PartyAutocomplete
+                          key={line.account_code}
+                          disabled={busy}
+                          value={line.jv_party_name??''}
+                          selected={line.jv_party_id?{id:line.jv_party_id,name:line.jv_party_name??''}:null}
+                          onChange={name=>updateLine(index,{jv_party_id:null,jv_party_name:name})}
+                          onSelect={p=>updateLine(index,{jv_party_id:p.id,jv_party_name:p.name})}
+                        />
+                      </>}
                     </td>
 
                     <td>
@@ -437,7 +466,7 @@ export default function JournalVouchers({
             </button>
 
             <span className={balanced ? 'jv-balanced' : 'jv-warning'}>
-              {balanced ? 'Balanced journal' : 'Check account and entry balance'}
+              {balanced ? 'Balanced journal' : 'Check accounts, party selections and balance'}
             </span>
 
             <button
@@ -557,6 +586,7 @@ export default function JournalVouchers({
                         accounts.find(a => a.code === line.account_code)?.name
                         || 'Account'
                       }
+                      {line.jv_party_id && <small>{partySide(line.account_code)} · {line.jv_party_name}</small>}
                       {line.description && <small>{line.description}</small>}
                     </td>
                     <td>{amount(line.debit)}</td>

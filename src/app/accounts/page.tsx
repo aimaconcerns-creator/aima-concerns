@@ -149,7 +149,7 @@ export default async function AccountsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-      auditKind?: string; report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
+      customerCode?: string; partyCode?: string; linkError?: string; auditKind?: string; report?: string; agencyView?: string; walletView?: string; section?: string; salesView?: string; purchaseView?: string; voucherView?: string
       q?: string
       party?: string
       ledgerType?: string
@@ -302,7 +302,7 @@ export default async function AccountsPage({
   )
 }
 
-async function WalletRegister17N({filters}: {filters:{q?:string;offset?:string;walletView?:string}}) {
+async function WalletRegister17N({filters}: {filters:{customerCode?:string;partyCode?:string;linkError?:string;q?:string;offset?:string;walletView?:string}}) {
   const view = filters.walletView === 'history' || filters.walletView === 'pending' ? filters.walletView : 'balances'
   const q = String(filters.q || '').trim().slice(0,100)
   const offset = Math.min(2000000000,Math.max(0,Math.floor(Number(filters.offset)||0)))
@@ -316,6 +316,7 @@ async function WalletRegister17N({filters}: {filters:{q?:string;offset?:string;w
       {[['balances','Balances'],['history','Transactions & receipts'],['pending','Pending top-ups']].map(([id,title])=>
         <Link key={id} href={url(id)} style={{...link,background:view===id?'#103c42':'#eef6f4',color:view===id?'white':'#236861'}}>{title}</Link>)}
     </nav>
+    {view==='balances'&&<PartyLink17S filters={filters}/>}
     <form action="/accounts" method="get" style={{display:'flex',gap:8,margin:'22px 0',flexWrap:'wrap'}}>
       <input type="hidden" name="section" value="wallets"/><input type="hidden" name="walletView" value={view}/>
       <input key={q} name="q" defaultValue={q} maxLength={100} placeholder="Customer name, code or reference" aria-label="Search wallets" style={{flex:1,minWidth:150,padding:12,border:'1px solid #ccdcd9',borderRadius:8}}/>
@@ -579,4 +580,40 @@ async function Overview17R(){
  </tbody></table></div>:<p>No posted transactions yet.</p>}
  <small><Link href="/accounts?section=ledger">General Ledger →</Link> · <Link href="/accounts?section=reports">Financial Reports →</Link> · <Link href="/accounts?section=audit">Audit Logs →</Link></small>
  </section></div>
+}
+
+async function PartyLink17S({filters}:{filters:{customerCode?:string;partyCode?:string;linkError?:string}}){
+ const customer=String(filters.customerCode||'').trim().slice(0,100)
+ const party=String(filters.partyCode||'').trim().slice(0,100)
+ const db=await createClient()
+ const result=customer?await db.rpc('finance_customer_party_17s',{p_customer:customer,p_party:party,p_confirm:false,p_snapshot:null}):null
+ const state=result?.data?.state
+ const snapshot=result?.data?.snapshot
+ async function confirmLink(form:FormData) {
+   'use server'
+   if(form.get('verified')!=='yes'||!snapshot||state!=='preview') return
+   const client=await createClient()
+   const {data,error}=await client.rpc('finance_customer_party_17s',{p_customer:customer,p_party:party,p_confirm:true,p_snapshot:snapshot})
+   const params=new URLSearchParams({section:'wallets',customerCode:customer})
+   if(error||data?.state!=='linked') params.set('linkError','1')
+   redirect('/accounts?'+params.toString())
+ }
+ return <section style={{margin:'18px 0',padding:16,background:'#f1f7f6',borderRadius:12}}>
+ <strong>Customer accounting link</strong>
+ <p style={{margin:'8px 0'}}>Check a customer code or enter both codes to review a match. <Link href="/accounts?section=parties">Party Management →</Link></p>
+ {snapshot?<Link href="/accounts?section=wallets">Check different codes</Link>:<form action="/accounts" method="get" key={JSON.stringify([customer,party])} style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+ <input type="hidden" name="section" value="wallets"/>
+ <input required name="customerCode" aria-label="Customer code" defaultValue={customer} maxLength={100} placeholder="Customer code" style={{padding:10}}/>
+ <input name="partyCode" aria-label="Party code" defaultValue={party} maxLength={100} placeholder="Party code (optional)" style={{padding:10}}/>
+ <button type="submit" style={{background:'#12484a',color:'white',borderRadius:8,padding:'10px 16px'}}>Check link</button>
+ </form>}
+ {filters.linkError&&<p role="alert">Link could not be confirmed. Check the current record before retrying.</p>}
+ {result?.error&&<p role="alert">Lookup failed. Check access and exact codes. Choose an unused Customer or Customer &amp; Supplier party without an agency link.</p>}
+ {state==='unlinked'&&<p>{result?.data?.customer} · {customer} has no accounting link.</p>}
+ {snapshot&&<p style={{margin:'12px 0'}}><strong>{state==='linked'?'Existing link':'Proposed link'}</strong> · {snapshot.customer} ({snapshot.code}) → {snapshot.party} ({snapshot.party_code})</p>}
+ {state==='preview'&&snapshot&&<form action={confirmLink}>
+ <label><input required type="checkbox" name="verified" value="yes"/> I verified both records belong to the same customer. This screen cannot undo a link.</label>
+ <button type="submit" style={{margin:10,padding:10,background:'#17675f',color:'white',borderRadius:8}}>Confirm link</button>
+ </form>}
+ </section>
 }

@@ -58,6 +58,8 @@ export default async function SalesInvoiceWorkspace() {
       <Link href="/accounts/sales-invoice?channel=Office">
         Office ID ticket sales →
       </Link>
+      {' · '}
+      <Link href="/accounts/sales-invoice?channel=B2C">B2C wallet payments →</Link>
     </section>
 
     <SalesInvoiceEditor

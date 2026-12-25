@@ -1,3 +1,4 @@
+import B2CWallet from './B2CWallet'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
@@ -17,6 +18,7 @@ export default async function IssuedInvoicesPage({
     channel?: string
     booking?: string
     bookingPage?: string
+    walletResult?: string
   }>
 }) {
 
@@ -131,6 +133,7 @@ export default async function IssuedInvoicesPage({
 
       </form>
 
+      {channel === 'B2C' && <B2CWallet page={bookingPage} query={booking} result={params.walletResult}/> }
       {channel === 'Office' && (
         <OfficeTicketSales
           rows={Array.isArray(office?.data) ? office.data as OfficeTicketSale[] : []}

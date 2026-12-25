@@ -1,3 +1,4 @@
+import PrintFinancialReport from './PrintFinancialReport'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
@@ -535,6 +536,7 @@ async function FinancialReports17P({filters}:{filters:{from?:string;to?:string;r
        {line('Total '+g.name,[g.total],true)}</tbody>
    }
    return <>
+    <PrintFinancialReport landscape={view==='trial'} />
     <h2>{view==='sheet'?'Balance Sheet':view==='trial'?'Trial Balance':'Profit & Loss'}</h2>
     <p>{view==='sheet'?'As at '+to:from+' to '+to} · PKR · Posted journals only</p>
     <div style={{overflowX:'auto'}}><table>

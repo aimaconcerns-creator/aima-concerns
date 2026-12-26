@@ -26,11 +26,6 @@ type Account = {
   is_postable: boolean
 }
 
-type Period = {
-  month_start: string
-  status: string
-}
-
 function blankLine(): JournalLine {
   return {
     account_code: 0,
@@ -63,13 +58,11 @@ function amount(value: string) {
 
 export default function JournalVouchers({
   accounts,
-  periods,
   vouchers,
   reversals,
   today,
 }: {
   accounts: Account[]
-  periods: Period[]
   vouchers: Voucher[]
   reversals: Reversal[]
   today: string
@@ -83,8 +76,6 @@ export default function JournalVouchers({
     blankLine(), blankLine()
   ])
 
-  const [month, setMonth] = useState(today.slice(0, 7))
-  const [periodReason, setPeriodReason] = useState('')
   const [search, setSearch] = useState('')
   const [detail, setDetail] = useState<VoucherDetail | null>(null)
   const [deleteDate, setDeleteDate] = useState(today)
@@ -128,15 +119,6 @@ export default function JournalVouchers({
   const balanced = validLines &&
     debit > BigInt(0) && debit === credit
 
-  const periodOpen = periods.some(
-    p => p.month_start === date.slice(0, 7) + '-01'
-      && p.status === 'Open'
-  )
-
-  const selectedPeriod = periods.find(
-    p => p.month_start === month + '-01'
-  )
-
   function updateLine(index: number, patch: Partial<JournalLine>) {
     setLines(previous =>
       previous.map((line, i) =>
@@ -179,7 +161,7 @@ export default function JournalVouchers({
 
   function post() {
 
-    if (!balanced || !periodOpen ||
+    if (!balanced ||
       description.trim().length < 3 ||
       !date || date > today
     ) return
@@ -270,65 +252,6 @@ export default function JournalVouchers({
       <section className="fin-card jv-section jv-hide-print">
         <div className="jv-heading">
           <div>
-            <h2>Financial Periods</h2>
-            <p>Open, close or reopen monthly accounting periods.</p>
-          </div>
-          <strong>{selectedPeriod?.status || 'Not opened'}</strong>
-        </div>
-
-        <fieldset disabled={busy}>
-          <div className="jv-period-grid">
-
-            <label>
-              Accounting month
-              <input type="month" value={month}
-                onChange={e => setMonth(e.target.value)} />
-            </label>
-
-            <label>
-              Reason
-              <input value={periodReason} maxLength={500}
-                placeholder="Reason for period change"
-                onChange={e => setPeriodReason(e.target.value)} />
-            </label>
-
-            <button
-              disabled={!month || periodReason.trim().length < 3 ||
-                selectedPeriod?.status === 'Open'}
-              onClick={() => execute({
-                kind: 'period',
-                month,
-                status: 'Open',
-                reason: periodReason,
-              }, () => setPeriodReason(''))}
-            >
-              Open / Reopen
-            </button>
-
-            <button className="jv-secondary"
-              disabled={!month || periodReason.trim().length < 3 ||
-                selectedPeriod?.status !== 'Open'}
-              onClick={() => {
-                if (window.confirm('Close this accounting period?')) {
-                  void execute({
-                    kind: 'period',
-                    month,
-                    status: 'Closed',
-                    reason: periodReason,
-                  }, () => setPeriodReason(''))
-                }
-              }}
-            >
-              Close period
-            </button>
-
-          </div>
-        </fieldset>
-      </section>
-
-      <section className="fin-card jv-section jv-hide-print">
-        <div className="jv-heading">
-          <div>
             <h2>New Journal Voucher</h2>
             <p>Choose a receivable or payable account to search for a party on that line. Journal entries update statements without settling invoices.</p>
             <style>{'.jv .party-autocomplete-results{position:static;max-height:190px;margin-top:4px}.jv .party-autocomplete{margin-top:6px;min-width:245px}'}</style>
@@ -351,12 +274,6 @@ export default function JournalVouchers({
                 onChange={e => setDescription(e.target.value)} />
             </label>
           </div>
-
-          {!periodOpen && (
-            <p className="jv-warning">
-              Open the financial period for this journal date before posting.
-            </p>
-          )}
 
           <div className="jv-table-wrap">
             <table>
@@ -470,7 +387,7 @@ export default function JournalVouchers({
             </span>
 
             <button
-              disabled={!balanced || !periodOpen ||
+              disabled={!balanced ||
                 description.trim().length < 3 || !date || date > today}
               onClick={post}
             >
@@ -650,11 +567,7 @@ export default function JournalVouchers({
                     deleteReason.trim().length < 3 ||
                     !deleteDate ||
                     deleteDate < detail.journal.journal_date ||
-                    deleteDate > today ||
-                    !periods.some(p =>
-                      p.month_start === deleteDate.slice(0,7) + '-01'
-                      && p.status === 'Open'
-                    )
+                    deleteDate > today
                   }
                   onClick={() => {
                     if (window.confirm(
@@ -673,7 +586,6 @@ export default function JournalVouchers({
                 </button>
               </fieldset>
 
-              <p className="jv-muted">An open reversal period is required.</p>
 
             </div>
           ) : null}

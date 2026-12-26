@@ -38,12 +38,6 @@ export type VoucherDetail = {
 
 type Mutation =
   | {
-      kind: 'period'
-      month: string
-      status: 'Open' | 'Closed'
-      reason: string
-    }
-  | {
       kind: 'post'
       date: string
       description: string
@@ -79,7 +73,6 @@ async function financeSession() {
 
 function safeError(message: string) {
   const allowed = [
-    'The financial period is not open.',
     'Journal debits and credits must balance.',
     'Journal contains an invalid posting account.',
     'Invalid journal request.',
@@ -90,9 +83,7 @@ function safeError(message: string) {
     'This journal has already been reversed.',
     'Only posted journals may be reversed.',
     'Reversal date cannot precede the original journal.',
-    'Financial period does not exist.',
     'Finance access required.',
-    'Invalid financial period request.',
     'Invalid deletion request.',
   ]
 
@@ -112,22 +103,6 @@ export async function mutateVoucher(input: Mutation): Promise<{
   }
 
   const { supabase } = session
-
-  if (input.kind === 'period') {
-
-    const { error } = await supabase.rpc(
-      'finance_set_period',
-      {
-        p_month: input.month + '-01',
-        p_status: input.status,
-        p_reason: input.reason,
-      }
-    )
-
-    return error
-      ? { ok: false, message: safeError(error.message) }
-      : { ok: true, message: 'Financial period updated.' }
-  }
 
   if (input.kind === 'post') {
     const ready = await supabase.from('finance_journal_lines')

@@ -11,15 +11,11 @@ export default async function VoucherWorkspace() {
     !['Super Admin', 'Accounts Officer'].includes(staff.role)
   ) return null
 
-  const [accounts, periods, journals] = await Promise.all([
+  const [accounts, journals] = await Promise.all([
 
     supabase.from('finance_chart_of_accounts')
       .select('code,name,is_active,is_postable', { count: 'exact' })
       .order('code'),
-
-    supabase.from('finance_periods')
-      .select('month_start,status', { count: 'exact' })
-      .order('month_start', { ascending: false }),
 
     supabase.from('finance_journals')
       .select('id,journal_date,source_reference,source_type,description,status,posted_at,posted_by')
@@ -32,10 +28,9 @@ export default async function VoucherWorkspace() {
   ])
 
   if (
-    accounts.error || periods.error || journals.error ||
-    !accounts.data?.length || !periods.data || !journals.data ||
-    accounts.count !== accounts.data.length ||
-    periods.count !== periods.data.length
+    accounts.error || journals.error ||
+    !accounts.data?.length || !journals.data ||
+    accounts.count !== accounts.data.length
   ) {
     return (
       <section className="fin-card">
@@ -73,11 +68,11 @@ export default async function VoucherWorkspace() {
     .eq('is_active',true).eq('currency','PKR').order('name')
   return (
     <>
-    <OpeningReview accounts={accounts.data} periods={periods.data} today={today}
+    <OpeningReview accounts={accounts.data} today={today}
       funds={funds.error || funds.count !== funds.data?.length ? null : funds.data} />
     <JournalVouchers
       accounts={accounts.data}
-      periods={periods.data}
+     
       vouchers={vouchers}
       reversals={reversals}
       today={today}

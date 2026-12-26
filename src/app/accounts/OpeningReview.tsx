@@ -14,10 +14,9 @@ const blank=()=>({key:'',side:'Debit',amount:''})
 type Props={
  accounts:{code:number,name:string,is_active:boolean,is_postable:boolean}[]
  funds:{id:string,name:string,account_type:string}[]|null
- periods:{month_start:string,status:string}[]
  today:string
 }
-export default function OpeningReview({accounts,funds,periods,today}:Props){
+export default function OpeningReview({accounts,funds,today}:Props){
  const [date,setDate]=useState('2026-08-31')
  const [rows,setRows]=useState(()=>[blank(),{...blank(),side:'Credit'}])
  const options=accounts.filter(a=>a.is_active&&a.is_postable&&a.code>=1000&&a.code<4000)
@@ -29,7 +28,6 @@ export default function OpeningReview({accounts,funds,periods,today}:Props){
    return [{key:String(a.code),label}]
  })
  const validDate=!!date&&date<=today&&date>='0001-01-01'&&date.length===10
- const period=periods.find(p=>p.month_start===date.slice(0,7)+'-01')?.status
  const lines=rows.map(r=>{
    const opt=options.find(o=>o.key===r.key)
    const value=cents(r.amount)
@@ -78,7 +76,7 @@ export default function OpeningReview({accounts,funds,periods,today}:Props){
  <summary>Opening Balances · Review draft</summary>
  <p>Use closing balances from the day before your first entry. This draft stays in this tab. Download it before leaving. No entries are imported or posted.</p>
  <label>As of <input type="date" value={date} max={today} onChange={e=>setDate(e.target.value)}/></label>
- {' '}{validDate?'Period status · '+(period||'Not set up'):'Choose a valid date through today.'}
+ {' '}{!validDate&&'Choose a valid date through today.'}
  {(!funds||!['Cash','Bank'].every(t=>funds.some(f=>f.account_type===t)))&&
  <p>{!funds?'Could not load money accounts.':'Only active named cash and bank accounts can be selected.'} <a href="/accounts?section=bank" target="_blank" rel="noreferrer">Open Bank &amp; Cash in a new tab</a>. Save and reload after setup.</p>}
  {lines.map((r,i)=><div key={i}>

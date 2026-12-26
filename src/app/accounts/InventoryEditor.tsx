@@ -309,7 +309,7 @@ export default function InventoryEditor({
         <table>
           <thead><tr>
             {['Batch','Airline / Route','Departure','Purchase Invoice',
-              'Supplier','Purchased','Sold','Written Off','Remaining',
+              'Supplier','Purchased','Sold','Written Off','Returned','Remaining',
               'Unit Cost','Stock Value'].map(h=><th key={h}>{h}</th>)}
           </tr></thead>
           <tbody>
@@ -322,12 +322,13 @@ export default function InventoryEditor({
               <td>{b.purchased_quantity}</td>
               <td>{b.sold_quantity}</td>
               <td>{b.written_off_quantity}</td>
+              <td>{b.purchased_quantity-b.sold_quantity-b.written_off_quantity-b.remaining_quantity}</td>
               <td>{b.remaining_quantity}</td>
               <td>{money(b.unit_cost)}</td>
               <td className="party-balance">{money(b.inventory_value)}</td>
             </tr>)}
             {!batches.length&&<tr>
-              <td colSpan={11}>No inventory batches recorded.</td>
+              <td colSpan={12}>No inventory batches recorded.</td>
             </tr>}
           </tbody>
         </table>

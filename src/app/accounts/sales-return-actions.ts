@@ -1,5 +1,6 @@
 'use server'
 
+import type {ReturnReview} from './ReturnUnits'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 
 async function session() {
@@ -31,9 +32,12 @@ export async function findReturnInvoice(number: string) {
     message: 'Invoice not found.',
   }
 
+  const {data:units,error:failed}=await supabase.rpc('finance_return_units_19',{p_kind:'SR',p_id:data.id})
+  if(failed||!Array.isArray(units?.rows))throw Error('Return review unavailable')
   return {
     ok: true as const,
-    invoice: data as {
+    invoice: {...data,review:units} as {
+      review:ReturnReview
       id: string
       invoice_number: string
       invoice_date: string
@@ -50,6 +54,7 @@ export async function findReturnInvoice(number: string) {
 }
 
 export async function postSalesReturn(input: {
+  units?:number[]
   requestId: string
   invoiceId: string
   date: string
@@ -65,8 +70,9 @@ export async function postSalesReturn(input: {
   const { supabase } = await session()
 
   const { data, error } = await supabase.rpc(
-    'finance_return_post_17t',
+    input.units?'finance_sales_units_19':'finance_return_post_17t',
     {
+      ...(input.units?{p_units:input.units}:{}),
       p_request: input.requestId,
       p_invoice: input.invoiceId,
       p_date: input.date,
@@ -79,6 +85,11 @@ export async function postSalesReturn(input: {
   if (error || !data?.return_number) {
 
     const messages = [
+      'Quantity exceeds remaining units. Reload the invoice.',
+      'Credit exceeds the unpaid purchase balance.',
+      'Return exceeds available inventory.',
+      'Reload the original invoice.',
+      'Check or shorten the return reason.',
       'Reload invoice and review balances.',
       'Check refund destination and reference.',
       'Costed ticket requires inventory review.',

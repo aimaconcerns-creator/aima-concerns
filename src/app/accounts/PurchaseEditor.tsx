@@ -12,6 +12,7 @@ import {
   type PurchaseRecord,
 } from './purchase-actions'
 
+import { ReturnUnits, unitQuote, groupPKR, overLimit } from './ReturnUnits'
 import './sales-invoices.css'
 
 const categories = [
@@ -84,6 +85,8 @@ export default function PurchaseEditor({
   const [original,setOriginal] =
     useState<PurchaseRecord|null>(null)
 
+  const [units,setUnits]=useState<string[]>([])
+  const gross=unitQuote(original?.review,units)
   const [reason,setReason] = useState('')
 
   const [confirmed,setConfirmed] = useState(false)
@@ -119,7 +122,7 @@ export default function PurchaseEditor({
           categories.includes(l.category) &&
           amount(l)>BigInt(0)
         )
-      : original !== null &&
+      : original !== null && !!original.review && !!gross && !overLimit(original.review,gross) &&
         date >= original.document_date &&
         reason.trim().length >= 3
     )
@@ -177,6 +180,8 @@ export default function PurchaseEditor({
       const result=await findPurchase(originalNumber)
 
       setOriginal(result)
+      setUnits([])
+      setReason('');setReference('');request.current=''
 
       setNotice(result
         ? 'Original purchase loaded.'
@@ -195,7 +200,7 @@ export default function PurchaseEditor({
     if(!valid || lock.current) return
 
     if(!window.confirm(
-      'Post this permanent accounting transaction?'
+      mode==='PR'?'Post PKR '+groupPKR(gross)+' supplier credit against '+original!.document_number+'?':'Post this permanent accounting transaction?'
     )) return
 
     lock.current=true
@@ -212,6 +217,7 @@ export default function PurchaseEditor({
         supplier:mode==='PI'?supplier!.id:null,
         reference,
         lines:mode==='PI'?lines:[],
+        units:original?.review?.rows.map((_,i)=>Number(units[i]||0)),
         original:mode==='PR'?original!.id:null,
         reason:mode==='PR'?reason:null,
         confirm:confirmed,
@@ -322,7 +328,7 @@ export default function PurchaseEditor({
 
               <input value={originalNumber}
                 placeholder="PI-000001"
-                onChange={e=>setOriginalNumber(e.target.value)}/>
+                onChange={e=>{setOriginalNumber(e.target.value);setOriginal(null);setConfirmed(false)}}/>
 
               <button onClick={searchOriginal}>
                 Find Purchase
@@ -337,7 +343,8 @@ export default function PurchaseEditor({
 
                 <p>Supplier: {original.supplier_name}</p>
 
-                <p>Full credit: PKR {original.total}</p>
+                <p>Original purchase · PKR {groupPKR(original.total)}</p>
+                {original.review&&<ReturnUnits review={original.review} values={units} onChange={next=>{setUnits(next);setConfirmed(false)}}/>}
 
               </div>
             )}
@@ -510,7 +517,7 @@ export default function PurchaseEditor({
             <span>
               {mode==='PI'
                 ?'I confirm this is a new unpaid supplier invoice for services already consumed, not inventory, an advance or a previously recorded purchase.'
-                :'I confirm the original purchase is unpaid, the supplier approved the full credit, and no cash refund has occurred.'}
+                :'The supplier approved this credit against the unpaid balance. No cash refund has occurred.'}
             </span>
 
           </label>
@@ -576,7 +583,7 @@ export default function PurchaseEditor({
 
                   <td>{r.document_number}</td>
                   <td>{r.document_date}</td>
-                  <td>{r.supplier_name}</td>
+                  <td>{r.supplier_name}{mode==='PR'&&r.lines.map((l,i)=><div key={i}>{l.quantity} × {l.description}</div>)}</td>
                   <td>{r.supplier_reference}</td>
                   <td>{r.total}</td>
 

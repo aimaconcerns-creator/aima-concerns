@@ -1,5 +1,6 @@
 'use server'
 
+import type {ReturnReview} from './ReturnUnits'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 
 export type PurchaseLine = {
@@ -10,6 +11,7 @@ export type PurchaseLine = {
 }
 
 export type PurchaseRecord = {
+  review?:ReturnReview
   id: string
   document_number: string
   document_date: string
@@ -52,18 +54,10 @@ export async function findPurchase(number: string) {
 
   if (error || !data) return null
 
-  const { data: returned, error: returnError } =
-    await supabase
-      .from('finance_purchase_documents')
-      .select('id')
-      .eq('original_id',data.id)
-      .eq('document_type','PR')
-      .maybeSingle()
-
-  if (returnError || returned) return null
-
+  const {data:units,error:failed}=await supabase.rpc('finance_return_units_19',{p_kind:'PR',p_id:data.id})
+  if(failed||!Array.isArray(units?.rows))throw Error('Return review unavailable')
   return {
-    ...data,
+    ...data,review:units,
     total: String(data.total),
   } as PurchaseRecord
 }
@@ -77,12 +71,16 @@ export async function postPurchase(input: {
   lines: PurchaseLine[]
   original: string | null
   reason: string | null
+  units?:number[]
   confirm: boolean
 }) {
 
   const { supabase } = await financeSession()
 
-  const { data, error } = await supabase.rpc(
+  const { data, error } = input.type==='PR'
+    ?await supabase.rpc('finance_purchase_units_19',{p_id:input.id,p_original:input.original,p_date:input.date,
+      p_reference:input.reference,p_reason:input.reason,p_confirm:input.confirm,p_units:input.units})
+    :await supabase.rpc(
     'finance_post_purchase_document',
     {
       p_id: input.id,
@@ -100,6 +98,11 @@ export async function postPurchase(input: {
   if (error || !data?.number) {
 
     const allowed = [
+      'Quantity exceeds remaining units. Reload the invoice.',
+      'Credit exceeds the unpaid purchase balance.',
+      'Return exceeds available inventory.',
+      'Reload the original invoice.',
+      'Check or shorten the return reason.',
       'Invalid purchase details.',
       'Purchase request already used.',
       'Supplier account not found.',

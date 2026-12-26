@@ -240,3 +240,28 @@ export async function issueSalesInvoice(
     invoiceNumber: String(data.invoice_number),
   }
 }
+
+export async function postSalesDirect(input:SalesDraft,partyId:string,earned:boolean) {
+  const session=await financeSession()
+  if(!session)return {ok:false as const,uncertain:false,message:'Finance access required.'}
+  const {data,error}=await session.supabase.rpc('finance_save_post_18e',{
+    p_id:input.id,p_version:input.version,p_party:partyId,p_customer:input.customer_name,
+    p_date:input.invoice_date,p_channel:input.sales_channel,p_discount:input.discount,
+    p_lines:input.lines,p_earned:earned
+  })
+  if(!error&&data?.invoice_number)return {ok:true as const,number:String(data.invoice_number)}
+  const safe=[
+    'Invalid invoice details.','Invalid invoice line.','Invalid service category.',
+    'Invalid quantity or price.','Invalid invoice total or discount.',
+    'Draft changed. Reload it before editing.','Invoice draft not found.',
+    'Invoice has already been issued.','Draft changed. Reload before posting.',
+    'Party details changed. Select the party again.','Party account not found.',
+    'Invoice total must be greater than zero.','Finance access required.'
+  ]
+  const code=error?.code??''
+  const known=['P0001','42501','55000','23505','23514','23503','22003','22P02','PGRST202','42883'].includes(code)
+  const message=code==='55000'?'Check that the accounting period is open for this invoice date.':
+    code==='PGRST202'||code==='42883'?'Apply the quick posting SQL in Supabase first.':
+    error&&safe.includes(error.message)?error.message:'Check the invoice details and accounting period.'
+  return {ok:false as const,uncertain:!known,message}
+}

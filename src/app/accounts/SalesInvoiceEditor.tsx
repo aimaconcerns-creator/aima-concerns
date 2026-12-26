@@ -5,14 +5,13 @@ import { useRouter } from 'next/navigation'
 
 import {
   saveSalesDraft,
-  issueSalesInvoice,
+  postSalesDirect,
   loadSalesDraft,
   addSalesCategory,
   type SalesLine,
   type SalesDraft,
 } from './sales-actions'
 
-import SalesPostingControls from './SalesPostingControls'
 import PartyAutocomplete, { type SelectedParty } from './PartyAutocomplete'
 import './sales-invoices.css'
 
@@ -100,6 +99,8 @@ export default function SalesInvoiceEditor({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const lock = useRef(false)
+  const [retry,setRetry]=useState<{payload:SalesDraft;party:string;print:boolean}|null>(null)
+  const frozen=busy||!!retry
 
   const allCategories = Array.from(
     new Set([...categories, ...customCategories])
@@ -189,61 +190,41 @@ export default function SalesInvoiceEditor({
     }
   }
 
-  async function issue(partyId: string) {
-
-    if (!valid || dirty || !draft.version ||
-        !draft.id || lock.current) return
-
-    lock.current = true
+  const canPost=valid&&!!selectedParty&&total>BigInt(0)
+  async function issue(print:boolean) {
+    if(lock.current||(!retry&&!canPost))return
+    const attempt=retry??{
+      payload:{...draft,id:draft.id||crypto.randomUUID(),discount:draft.discount||'0'},
+      party:selectedParty!.id,print
+    }
+    lock.current=true
     setBusy(true)
     setNotice('')
-
-    try {
-
-      const result = await issueSalesInvoice(
-        draft.id,
-        draft.version,
-        partyId,
-        true
-      )
-
-      if (result.ok) {
-
-        const issuedId = draft.id
-
-        setSelectedParty(null)
-        setDraft(emptyDraft(today))
+    setDraft(attempt.payload)
+    const uncertain=()=>{
+      setRetry(attempt)
+      setNotice('Posting result unknown. Retry this same invoice or check the register before entering another sale.')
+    }
+    try{
+      const result=await postSalesDirect(attempt.payload,attempt.party,true)
+      if(result.ok){
+        setNotice('Posted '+result.number+'. Opening invoice…')
+        setRetry(null)
         setDirty(false)
         setPreview(false)
-
-        setNotice(
-          'Invoice ' + result.invoiceNumber +
-          ' issued successfully.'
-        )
-
-        router.refresh()
-        router.push('/accounts/sales-invoice/' + issuedId)
-
-      } else {
-        setNotice(result.message)
+        window.location.assign('/accounts/sales-invoice/'+attempt.payload.id+(attempt.print?'#print':''))
+        return
       }
-
-    } catch {
-
-      setNotice(
-        'Posting result uncertain. Retry with the same party ' +
-        'or check the issued invoice register.'
-      )
-
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
+      if(result.uncertain)uncertain()
+      else setNotice(result.message)
+    }catch{uncertain()}
+    lock.current=false
+    setBusy(false)
   }
 
   async function openDraft(id: string) {
 
-    if (lock.current) return
+    if (lock.current || retry) return
 
     if (dirty && !window.confirm(
       'Discard unsaved changes and open another invoice?'
@@ -260,7 +241,7 @@ export default function SalesInvoiceEditor({
         setDraft(result)
         setDirty(false)
         setPreview(false)
-        setNotice('Saved invoice opened.')
+        setNotice('Draft opened. Select the billing party to post.')
       } else {
         setNotice('Unable to open this invoice.')
       }
@@ -314,24 +295,25 @@ export default function SalesInvoiceEditor({
             <p>Multi-service invoice · PKR</p>
           </div>
 
-          <button disabled={busy} onClick={() => {
+          <button disabled={frozen} onClick={() => {
 
             if (dirty && !window.confirm(
               'Discard unsaved invoice changes?'
             )) return
 
             setSelectedParty(null)
-        setDraft(emptyDraft(today))
+            setDraft(emptyDraft(today))
             setDirty(false)
             setNotice('')
             setPreview(false)
 
-          }}>+ New Invoice</button>
+          }}>{dirty||draft.id?'Cancel':'New Invoice'}</button>
         </div>
 
         {notice && <p role="status" className="si-notice">{notice}</p>}
 
-        <fieldset disabled={busy}>
+        {retry&&<button disabled={busy} type="button" onClick={()=>issue(retry.print)}>Retry same invoice</button>}
+        <fieldset disabled={frozen}>
 
           <div className="si-fields">
 
@@ -340,7 +322,7 @@ export default function SalesInvoiceEditor({
               <PartyAutocomplete
                 value={draft.customer_name}
                 selected={selectedParty}
-                disabled={busy}
+                disabled={frozen}
                 onChange={value => {
                   setSelectedParty(null)
                   change({ customer_name: value })
@@ -508,30 +490,21 @@ export default function SalesInvoiceEditor({
 
           </div>
 
-          <div className="si-buttons">
-
-            <button className="si-secondary"
-              disabled={!valid}
-              onClick={() => setPreview(true)}>
-              Preview Invoice
-            </button>
-
-            <button disabled={!valid}
-              onClick={save}>
-              {busy ? 'Processing...' : 'Save Draft'}
-            </button>
-
+          <p role="status" style={{margin:'14px 0',fontSize:13,color:'#21535a'}}>
+            {!selectedParty?'Select a billing party from the search results to post.':
+             !valid?'Check the date, description, category, quantity, price and discount.':
+             total<=BigInt(0)?'The invoice total must be positive to post.':
+             'Posting permanently records a new earned sale for '+selectedParty.name+' · PKR '+formatMoney(total)+'. Use only for sales you have not already recorded.'}
+          </p>
+          <div className="si-buttons" style={{flexWrap:'wrap'}}>
+            <button type="button" className="si-secondary" disabled={!valid} onClick={()=>setPreview(true)}>Preview</button>
+            <button type="button" className="si-secondary" disabled={!valid} onClick={save}>Save Draft</button>
+            <button type="button" disabled={!canPost} onClick={()=>issue(false)}>Save &amp; Post Invoice</button>
+            <button type="button" disabled={!canPost} onClick={()=>issue(true)}>Save, Post &amp; Print</button>
           </div>
-
+          {busy&&<p role="status">Processing…</p>}
+          {notice&&<p role="status" className="si-notice">{notice}</p>}
         </fieldset>
-
-        <SalesPostingControls
-          key={`${draft.id}:${draft.version}`}
-          disabled={busy || dirty || !valid || !draft.version}
-          customerName={draft.customer_name}
-          initialParty={selectedParty}
-          onIssue={issue}
-        />
 
       </section>
 
@@ -543,12 +516,12 @@ export default function SalesInvoiceEditor({
           <input placeholder="New service category"
             maxLength={100}
             value={categoryName}
-            disabled={busy}
+            disabled={frozen}
             onChange={e => setCategoryName(e.target.value)}
           />
 
           <button
-            disabled={busy || categoryName.trim().length < 2}
+            disabled={frozen || categoryName.trim().length < 2}
             onClick={createCategory}
           >Add Category</button>
         </div>
@@ -595,7 +568,7 @@ export default function SalesInvoiceEditor({
                   </td>
                   <td>Draft</td>
                   <td>
-                    <button disabled={busy}
+                    <button disabled={frozen}
                       onClick={() => openDraft(item.id)}
                     >Open / Edit</button>
                   </td>

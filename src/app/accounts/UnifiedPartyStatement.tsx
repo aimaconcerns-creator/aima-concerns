@@ -15,7 +15,7 @@ function fmt(n:bigint){
  const s=(n<zero?-n:n).toString().padStart(3,'0')
  return s.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+s.slice(-2)
 }
-function balance(n:bigint){return fmt(n)+(n>zero?' Dr':n<zero?' Cr':'')}
+function balance(n:bigint){return (n<zero?'-':'')+fmt(n)}
 function compute(s:Statement18){
  const opening=cents(s.opening)
  let running=opening,dr=zero,cr=zero
@@ -59,9 +59,9 @@ export default function UnifiedPartyStatement({party,name,code,from,to,data}:{pa
  <p>{code} · PKR · {from?dateLabel(from):'Beginning'} — {to?dateLabel(to):'Latest entry'} · {rows.length} entries</p></div>
  <PartyStatementPrint/></header>
  {filters}
- <div className="ulstats">{[['Opening balance',balance(opening)],['Period debits',fmt(dr)],['Period credits',fmt(cr)],[closing>zero?'Net receivable':closing<zero?'Net payable':'Closing balance',balance(closing)]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+ <div className="ulstats">{[['Opening balance',balance(opening)],['Period debits',fmt(dr)],['Period credits',fmt(cr)],[closing>zero?'Party owes AIMA':closing<zero?'AIMA owes this party':'Net balance',balance(closing)]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
  <div className="ulscroll"><table>
- <thead><tr>{['Date','Document / Reference','Description & particulars','Debit','Credit','Balance'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <thead><tr>{['Date','Document / Reference','Description & particulars','Debit','Credit','Net balance'].map(h=><th key={h}>{h}</th>)}</tr></thead>
  <tbody>
  <tr className="ultotal"><td colSpan={5}>Opening balance brought forward</td><td>{balance(opening)}</td></tr>
  {rows.map((r,i)=><tr key={i}>
@@ -72,8 +72,8 @@ export default function UnifiedPartyStatement({party,name,code,from,to,data}:{pa
  <td>{r.d?fmt(r.d):'—'}</td><td>{r.c?fmt(r.c):'—'}</td><td><b>{balance(r.running)}</b></td>
  </tr>)}
  {!rows.length&&<tr><td colSpan={6}>No posted entries in this period.</td></tr>}
- <tr className="ultotal"><td colSpan={3}>Period totals and closing balance</td><td>{fmt(dr)}</td><td>{fmt(cr)}</td><td>{balance(closing)}</td></tr>
+ <tr className="ultotal"><td colSpan={3}>Period totals and net balance</td><td>{fmt(dr)}</td><td>{fmt(cr)}</td><td>{balance(closing)}</td></tr>
  </tbody></table></div>
- <footer>Dr means the party owes AIMA. Cr means AIMA owes the party. This statement combines posted ERP entries for one party ID. Legacy records are excluded. Invoice allocations remain unchanged.</footer>
+ <footer>A negative balance means AIMA owes the party. A positive balance means the party owes AIMA. This statement combines posted ERP entries for one party ID. Legacy records are excluded. Invoice allocations remain unchanged.</footer>
  </section>
 }

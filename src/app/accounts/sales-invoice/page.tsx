@@ -1,3 +1,4 @@
+import InvoiceRef from '../InvoiceRef'
 import B2CWallet from './B2CWallet'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -177,7 +178,7 @@ export default async function IssuedInvoicesPage({
 
               {data.map(invoice => (
                 <tr key={invoice.id}>
-                  <td>{invoice.invoice_number}</td>
+                  <td>{invoice.invoice_number} {<a style={{display:"inline-block",padding:"4px 10px",borderRadius:6,background:"#e4f4f1",color:"#10675e",fontWeight:700}} href={"/accounts/edit-invoice?n="+encodeURIComponent(invoice.invoice_number)}>Edit</a>} <InvoiceRef value={invoice.invoice_number} compact/></td>
                   <td>{invoice.invoice_date}</td>
                   <td>{invoice.customer_name}</td>
                   <td>{invoice.sales_channel}</td>

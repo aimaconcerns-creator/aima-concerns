@@ -1,5 +1,6 @@
 'use client'
 
+import InvoiceRef from './InvoiceRef'
 import { useRef,useState } from 'react'
 import PartyAutocomplete, {type SelectedParty} from './PartyAutocomplete'
 import { useRouter } from 'next/navigation'
@@ -152,7 +153,7 @@ export default function SettlementEditor({
     if(!window.confirm(
       (mode==='RV'?'Receipt from ':'Payment to ')+(direct?party?.name:invoice?.party)+
       ' · PKR '+money(amount)+' · '+date+' · '+accounts.find(a=>a.id===account)?.name+
-      (direct?' · On account. No invoice will be settled.':' · '+invoice?.number)+
+      (direct?' · On account. Credit applies to oldest balances first.':' · '+invoice?.number)+
       ' Confirm the money has moved and post permanently?'
     )) return
 
@@ -270,7 +271,7 @@ export default function SettlementEditor({
               {rows.length>0 && <div className="si-table"><table>
                 <thead><tr><th>Date</th><th>Invoice</th><th>Due (PKR)</th><th>Apply to</th></tr></thead>
                 <tbody>{rows.slice(0,20).map(r=><tr key={r.invoice_id}>
-                  <td>{r.invoice_date}</td><td>{r.invoice_number}</td>
+                  <td>{r.invoice_date}</td><td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{money(String(r.outstanding))}</td>
                   <td><button type="button" disabled={busy||uncertain}
                     onClick={()=>find(r.invoice_number,r.invoice_id)}>
@@ -278,10 +279,10 @@ export default function SettlementEditor({
                 </tr>)}</tbody></table></div>}
               {page>0&&<button type="button" onClick={()=>list(party,page-1)}>Previous</button>}
               {rows.length>20&&<button type="button" onClick={()=>list(party,page+1)}>Next</button>}
-              <p>For a payment without an invoice, use On account. This updates the party statement and money account only. Invoices remain due.</p>
+              <p>For a payment without an invoice, use On account. On-account credits reduce the oldest open balances before automatic offsets.</p>
               <button type="button" onClick={()=>{resetTarget();setDirect(true)}}>
                 {direct?'On account selected':'Choose On account'}</button>
-              {direct&&<p>On account · {party.name} · No invoice allocation</p>}
+              {direct&&<p>On account · {party.name} · No direct invoice link</p>}
             </>}
           </> : <>
           <label>Original Invoice Number</label>
@@ -330,10 +331,17 @@ export default function SettlementEditor({
                 <strong>PKR {money(invoice.returned)}</strong>
               </div>
 
-              <div>
-                <span>Previously settled</span>
-                <strong>PKR {money(invoice.settled)}</strong>
-              </div>
+              {(() => {
+                type AIMA19dBreakdown = {voucher_amount?: string, on_account_amount?: string, offset_amount?: string}
+                const parts = invoice as typeof invoice & AIMA19dBreakdown
+                if (parts.on_account_amount == null || parts.offset_amount == null || parts.voucher_amount == null)
+                  return <div><span>Total settled including offsets</span><strong>PKR {money(invoice.settled)}</strong></div>
+                return <>
+                  <div><span>Linked vouchers</span><strong>PKR {money(parts.voucher_amount)}</strong></div>
+                  <div><span>On-account credit</span><strong>PKR {money(parts.on_account_amount)}</strong></div>
+                  <div><span>Automatic invoice offset</span><strong>PKR {money(parts.offset_amount)}</strong></div>
+                </>
+              })()}
 
               <div className="settlement-outstanding">
                 <span>Outstanding</span>
@@ -508,7 +516,7 @@ export default function SettlementEditor({
 
                   <td>{r.voucher_number}</td>
                   <td>{r.voucher_date}</td>
-                  <td>{r.invoice_number}</td>
+                  <td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{r.party_name}</td>
                   <td>{r.payment_method}</td>
                   <td>{r.transaction_reference}</td>

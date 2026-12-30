@@ -1,5 +1,6 @@
 'use client'
 
+import InvoiceRef from './InvoiceRef'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -7,10 +8,12 @@ import {
   postSalesReturn,
 } from './sales-return-actions'
 
+import { ReturnUnits, unitQuote, type ReturnReview } from './ReturnUnits'
 import './sales-invoices.css'
 import { splitReturn } from './refund-model'
 
 type Invoice = {
+  review:ReturnReview
   id: string
   invoice_number: string
   invoice_date: string
@@ -68,7 +71,9 @@ export default function SalesReturnEditor({
 
   const [number, setNumber] = useState('')
   const [invoice, setInvoice] = useState<Invoice | null>(null)
-  const [amount, setAmount] = useState('')
+  const [manual, setAmount] = useState('')
+  const [units,setUnits]=useState<string[]>([])
+  const amount=invoice&&!invoice.review.legacy?unitQuote(invoice.review,units):manual
   const [date, setDate] = useState(today)
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -121,7 +126,7 @@ export default function SalesReturnEditor({
       if (result.ok) {
         setInvoice(result.invoice)
         setDate(today)
-        setAmount(result.invoice.remaining)
+        setUnits([]);setAmount('')
       } else {
         setNotice(result.message)
       }
@@ -151,6 +156,7 @@ export default function SalesReturnEditor({
 
       const result = await postSalesReturn({
         requestId: request.current,
+        units:invoice.review.legacy?undefined:invoice.review.rows.map((_,i)=>Number(units[i]||0)),
         invoiceId: invoice.id,
         date,
         amount:split.gross,fee:split.fee,destination:paid?destination:'',reference:paid?reference.trim():'',snapshot:invoice.snapshot,
@@ -207,7 +213,7 @@ export default function SalesReturnEditor({
           <p role="status" className="si-notice">{notice}</p>
         )}
 
-        <fieldset disabled={busy || uncertain} onChangeCapture={e=>{const field: EventTarget = e.target; if (!(field instanceof HTMLInputElement && field.type === 'checkbox')) setConfirmed(false)}}>
+        <fieldset disabled={busy || uncertain} onChangeCapture={e=>{if(!(e.target instanceof HTMLInputElement && e.target.type==='checkbox'))setConfirmed(false)}}>
 
           <label>Original Sales Invoice Number</label>
 
@@ -246,8 +252,9 @@ export default function SalesReturnEditor({
 
             </div>
 
-            <div className="si-fields"
-              style={{ marginTop: 20 }}>
+            {invoice.review.legacy?<p>This invoice has earlier amount-only returns. Enter the credit amount manually.</p>:
+              <ReturnUnits review={invoice.review} values={units} onChange={next=>{setUnits(next);setConfirmed(false)}}/>}
+            <div className="si-fields" style={{ marginTop: 20 }}>
 
               <label>
                 Return Date
@@ -260,6 +267,7 @@ export default function SalesReturnEditor({
                 />
               </label>
 
+              {invoice.review.legacy&&<>
               <label>
                 Gross return (PKR)
                 <input
@@ -272,9 +280,9 @@ export default function SalesReturnEditor({
               <div>
                 <button
                   onClick={() => {setAmount(invoice.remaining);setConfirmed(false)}}>
-                  Full Return
+                  Full remaining credit
                 </button>
-              </div>
+              </div></>}
 
             </div>
 
@@ -376,7 +384,7 @@ export default function SalesReturnEditor({
               {filtered.map(r => (
                 <tr key={r.id}>
                   <td>{r.return_number}</td>
-                  <td>{r.invoice_number}</td>
+                  <td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{r.return_date}</td>
                   <td>{r.customer_name}</td>
                   <td>PKR {money(r.amount)}</td>

@@ -56,6 +56,7 @@ export default function SalesSidebarDropdown() {
         >
           Sales Invoice
         </Link>
+        <Link className="fin-sales-child" href="/accounts/invoice-register?kind=sales">Sales Invoice Register</Link>
 
         <Link
           href="/accounts?section=sales&salesView=return"

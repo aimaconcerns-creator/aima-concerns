@@ -1,5 +1,6 @@
 'use client'
 
+import InvoiceRef from './InvoiceRef'
 import { useRef,useState } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -589,7 +590,7 @@ export default function PurchaseEditor({
 
                 <tr key={r.id}>
 
-                  <td>{r.document_number}</td>
+                  <td>{r.document_number} {mode==='PI'&&<a style={{display:"inline-block",padding:"4px 10px",borderRadius:6,background:"#e4f4f1",color:"#10675e",fontWeight:700}} href={"/accounts/edit-invoice?n="+encodeURIComponent(r.document_number)}>Edit</a>} <InvoiceRef value={r.document_number} compact/></td>
                   <td>{r.document_date}</td>
                   <td>{r.supplier_name}{mode==='PR'&&r.lines.map((l,i)=><div key={i}>{l.quantity} × {l.description}</div>)}</td>
                   <td>{r.supplier_reference}</td>

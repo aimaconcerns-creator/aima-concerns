@@ -1,3 +1,4 @@
+import InvoiceRef from './InvoiceRef'
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import LedgerExport from './LedgerExport'
@@ -329,7 +330,7 @@ export default async function LedgerWorkspace({
                 {report.entries.map((row, i) => (
                   <tr key={`${row.journal_id}-${i}`}>
                     <td>{row.date}</td>
-                    <td>{row.reference}</td>
+                    <td><InvoiceRef value={row.reference}/></td>
                     <td>{row.line_description || row.description}</td>
                     <td>{row.status}</td>
                     <td className="gl-number">{money(row.debit)}</td>

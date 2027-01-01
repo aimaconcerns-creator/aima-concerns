@@ -1,13 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import './sales-sidebar.css'
 
 export default function SalesSidebarDropdown() {
 
   const params = useSearchParams()
-  const active = params.get('section') === 'sales'
+  const register = usePathname() === '/accounts/invoice-register' && params.get('kind') === 'sales'
+  const active = register || params.get('section') === 'sales'
   const view = params.get('salesView')
 
 
@@ -48,15 +49,15 @@ export default function SalesSidebarDropdown() {
         <Link
           href="/accounts?section=sales&salesView=invoice"
           className={`fin-sales-child ${
-            active && view !== 'return' ? 'selected' : ''
+            active && !register && view !== 'return' ? 'selected' : ''
           }`}
           aria-current={
-            active && view !== 'return' ? 'page' : undefined
+            active && !register && view !== 'return' ? 'page' : undefined
           }
         >
           Sales Invoice
         </Link>
-        <Link className="fin-sales-child" href="/accounts/invoice-register?kind=sales">Sales Invoice Register</Link>
+        <Link aria-current={register?'page':undefined} className={register?'fin-sales-child selected':'fin-sales-child'} href="/accounts/invoice-register?kind=sales">Sales Invoice Register</Link>
 
         <Link
           href="/accounts?section=sales&salesView=return"

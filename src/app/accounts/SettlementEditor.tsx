@@ -1,5 +1,6 @@
 'use client'
 
+import InvoiceRef from './InvoiceRef'
 import { useRef,useState } from 'react'
 import PartyAutocomplete, {type SelectedParty} from './PartyAutocomplete'
 import { useRouter } from 'next/navigation'
@@ -270,7 +271,7 @@ export default function SettlementEditor({
               {rows.length>0 && <div className="si-table"><table>
                 <thead><tr><th>Date</th><th>Invoice</th><th>Due (PKR)</th><th>Apply to</th></tr></thead>
                 <tbody>{rows.slice(0,20).map(r=><tr key={r.invoice_id}>
-                  <td>{r.invoice_date}</td><td>{r.invoice_number}</td>
+                  <td>{r.invoice_date}</td><td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{money(String(r.outstanding))}</td>
                   <td><button type="button" disabled={busy||uncertain}
                     onClick={()=>find(r.invoice_number,r.invoice_id)}>
@@ -508,7 +509,7 @@ export default function SettlementEditor({
 
                   <td>{r.voucher_number}</td>
                   <td>{r.voucher_date}</td>
-                  <td>{r.invoice_number}</td>
+                  <td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{r.party_name}</td>
                   <td>{r.payment_method}</td>
                   <td>{r.transaction_reference}</td>

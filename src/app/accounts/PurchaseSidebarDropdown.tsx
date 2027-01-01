@@ -42,6 +42,7 @@ export default function PurchaseSidebarDropdown() {
         >
           Purchase Invoice
         </Link>
+        <Link className="fin-sales-child" href="/accounts/invoice-register?kind=purchase">Purchase Invoice Register</Link>
 
         <Link
           href="/accounts?section=purchases&purchaseView=return"

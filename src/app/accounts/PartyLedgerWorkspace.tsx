@@ -1,3 +1,4 @@
+import InvoiceRef from './InvoiceRef'
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import UnifiedPartyStatement, {type Statement18} from './UnifiedPartyStatement'
@@ -221,7 +222,7 @@ export default async function PartyLedgerWorkspace({
 
                   <tr key={r.id}>
 
-                    <td>{r.invoice_number}</td>
+                    <td><InvoiceRef value={r.invoice_number} back={"&origin="+section+"&q="+encodeURIComponent(q)+"&offset="+offset}/></td>
                     <td>{r.invoice_date}</td>
 
                     <td>

@@ -1,3 +1,4 @@
+import InvoiceRef from './InvoiceRef'
 import Link from 'next/link'
 import PartyStatementPrint from './PartyStatementPrint'
 import './unified-party.css'
@@ -66,7 +67,7 @@ export default function UnifiedPartyStatement({party,name,code,from,to,data}:{pa
  <tr className="ultotal"><td colSpan={5}>Opening balance brought forward</td><td>{balance(opening)}</td></tr>
  {rows.map((r,i)=><tr key={i}>
  <td>{dateLabel(r.date)}</td>
- <td><b>{r.type}</b><span>{r.ref}</span>{r.invoice&&r.invoice!==r.ref&&<span>{r.invoice==='On account'?r.invoice:'Against '+r.invoice}</span>}</td>
+ <td><b>{r.type}</b><span><InvoiceRef value={r.ref}/></span>{r.invoice&&r.invoice!==r.ref&&<span>{r.invoice==='On account'?r.invoice:<>Against <InvoiceRef value={r.invoice}/></>}</span>}</td>
  <td>{r.items.map((item,k)=><div className="ulitem" key={k}><b>{item.text||item.category}</b>
  <span>{item.category}{item.qty&&item.rate?' · '+item.qty+' × '+rate(item.rate):''}{item.amount?' = '+rate(item.amount):''}</span></div>)}<div className="ulmemo">{r.memo}</div></td>
  <td>{r.d?fmt(r.d):'—'}</td><td>{r.c?fmt(r.c):'—'}</td><td><b>{balance(r.running)}</b></td>

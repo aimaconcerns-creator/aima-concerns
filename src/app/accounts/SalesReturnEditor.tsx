@@ -1,5 +1,6 @@
 'use client'
 
+import InvoiceRef from './InvoiceRef'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -376,7 +377,7 @@ export default function SalesReturnEditor({
               {filtered.map(r => (
                 <tr key={r.id}>
                   <td>{r.return_number}</td>
-                  <td>{r.invoice_number}</td>
+                  <td><InvoiceRef value={r.invoice_number}/></td>
                   <td>{r.return_date}</td>
                   <td>{r.customer_name}</td>
                   <td>PKR {money(r.amount)}</td>

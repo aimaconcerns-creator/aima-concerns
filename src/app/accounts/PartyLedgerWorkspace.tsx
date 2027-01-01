@@ -1,3 +1,5 @@
+import { financeAccess } from './finance-access'
+import Form from 'next/form'
 import Link from 'next/link'
 import { getStaffSession } from '@/lib/dashboard-staff-session'
 import UnifiedPartyStatement, {type Statement18} from './UnifiedPartyStatement'
@@ -53,10 +55,7 @@ export default async function PartyLedgerWorkspace({
       !['Accounts Officer','Super Admin']
         .includes(staff.role)) return null
 
-  const {data:allowed,error:authError}=
-    await supabase.rpc('can_access_accounts')
-
-  if(authError || allowed!==true) return null
+  if(!(await financeAccess())) return null
 
   const section=filters.section==='payables'
     ?'payables'
@@ -181,7 +180,7 @@ export default async function PartyLedgerWorkspace({
 
           <h2>Outstanding Invoices</h2>
 
-          <form method="get" className="party-search">
+          <Form action="/accounts" prefetch={false} className="party-search">
 
             <input type="hidden"
               name="section" value={section}/>
@@ -195,7 +194,7 @@ export default async function PartyLedgerWorkspace({
 
             <Link href={url({q:''})}>Reset</Link>
 
-          </form>
+          </Form>
 
           <div className="party-table">
 
@@ -285,42 +284,18 @@ export default async function PartyLedgerWorkspace({
   }
 
 
-  let partyProfile:PartyProfile|null=null
-
-  if(party) {
-
-    const {data,error}=await supabase.rpc(
-      'finance_get_party_profile',
-      {p_id:party}
-    )
-
-    if(!error&&data)
-      partyProfile=data as PartyProfile
-  }
-
-  // PARTY SEARCH AND INDIVIDUAL LEDGERS
-
-  const {data:partyData,error:partyError}=
-    await supabase.rpc(
-      'finance_get_sales_parties',
-      {
-        p_search:q,
-        p_offset:party?0:offset,
-      }
-    )
-
-  const parties=Array.isArray(partyData)
-    ?partyData as Party[]:[]
-
-  const selected=parties.find(p=>p.id===party)
-
-  let statement:Statement18|null=null
-  if(party&&!(from&&to&&from>to)){
-    const {data,error}=await supabase.rpc('finance_unified_statement_18c',{
+  const [profile,lookup,report]=await Promise.all([
+    party?supabase.rpc('finance_get_party_profile',{p_id:party}):null,
+    supabase.rpc('finance_get_sales_parties',{p_search:q,p_offset:party?0:offset}),
+    party&&!(from&&to&&from>to)?supabase.rpc('finance_unified_statement_18c',{
       p_party:party,p_from:from||null,p_to:to||null
-    })
-    if(!error&&data&&Array.isArray(data.rows))statement=data as Statement18
-  }
+    }):null
+  ])
+  const partyProfile:PartyProfile|null=profile&&!profile.error&&profile.data?profile.data as PartyProfile:null
+  const partyError=lookup.error
+  const parties:Party[]=Array.isArray(lookup.data)?lookup.data as Party[]:[]
+  const selected=parties.find(p=>p.id===party)
+  const statement:Statement18|null=report&&!report.error&&Array.isArray(report.data?.rows)?report.data as Statement18:null
 
   return (
     <div className="party-workspace">
@@ -336,7 +311,7 @@ export default async function PartyLedgerWorkspace({
 
         <h2>Search Party Accounts</h2>
 
-        <form method="get" className="party-search">
+        <Form action="/accounts" prefetch={false} className="party-search">
 
           <input type="hidden"
             name="section" value="parties"/>
@@ -352,7 +327,7 @@ export default async function PartyLedgerWorkspace({
 
           <button type="submit">Search</button>
 
-        </form>
+        </Form>
 
         {partyError&&(
           <p>Unable to search party accounts.</p>

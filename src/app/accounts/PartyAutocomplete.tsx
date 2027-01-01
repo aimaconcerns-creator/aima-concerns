@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { searchSalesParties } from './sales-actions'
+import { filterParties,lookupParties } from './quick-parties'
 import './party-autocomplete.css'
 
 export type SelectedParty = {
@@ -24,54 +24,43 @@ export default function PartyAutocomplete({
 }) {
 
   const [open, setOpen] = useState(false)
-  const [results, setResults] = useState<SelectedParty[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-
-    if (!open || disabled) return
-
-    let cancelled = false
-
-    setLoading(true)
-    setResults([])
+  const [directory,setDirectory]=useState<SelectedParty[]|null>(null)
+  const [remote,setRemote]=useState<{query:string;rows:SelectedParty[]}|null>(null)
+  const [error,setError]=useState('')
+  const visible=open&&!disabled
+  useEffect(()=>{
+    setDirectory(null)
+    setRemote(null)
     setError('')
+    if(!visible)return
+    const controller=new AbortController()
+    lookupParties('',controller.signal).then(rows=>{
+      if(!controller.signal.aborted)setDirectory(rows)
+    }).catch(()=>{
+      if(!controller.signal.aborted)setError('Unable to load parties. Close and reopen to retry.')
+    })
+    return ()=>controller.abort()
+  },[visible])
 
-    const timer = window.setTimeout(async () => {
-
-      try {
-
-        const result = await searchSalesParties(value, 0)
-
-        if (cancelled) return
-
-        if (result.ok) {
-          setResults(result.parties)
-        } else {
-          setError(result.message)
-        }
-
-      } catch {
-
-        if (!cancelled)
-          setError('Unable to search parties.')
-
-      } finally {
-
-        if (!cancelled)
-          setLoading(false)
-
-      }
-
-    }, 250)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-
-  }, [value, open, disabled])
+  // A full page may omit matches. Ask the database when the directory reaches its limit.
+  const search=directory?.length===50?value.trim():''
+  useEffect(()=>{
+    if(!visible||!directory)return
+    setRemote(null)
+    setError('')
+    if(!search)return
+    const controller=new AbortController()
+    const timer=window.setTimeout(()=>{
+      lookupParties(search,controller.signal).then(rows=>{
+        if(!controller.signal.aborted)setRemote({query:search,rows})
+      }).catch(()=>{
+        if(!controller.signal.aborted)setError('Unable to search parties.')
+      })
+    },120)
+    return ()=>{window.clearTimeout(timer);controller.abort()}
+  },[visible,directory,search])
+  const results=search?(remote?.query===search?remote.rows:[]):filterParties(directory||[],value)
+  const loading=!error&&(!directory||Boolean(search&&remote?.query!==search))
 
   return (
     <div className="party-autocomplete">
@@ -89,7 +78,6 @@ export default function PartyAutocomplete({
           onFocus={() => setOpen(true)}
           onChange={e => {
             onChange(e.target.value)
-            setResults([])
             setOpen(true)
           }}
           onKeyDown={e => {

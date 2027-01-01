@@ -1,3 +1,4 @@
+import { financeAccess } from './finance-access'
 import PrintFinancialReport from './PrintFinancialReport'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -167,10 +168,7 @@ export default async function AccountsPage({
     redirect('/admin-login')
   }
 
-  const { data: allowed, error } =
-    await supabase.rpc('can_access_accounts')
-
-  if (error || allowed !== true) redirect('/admin-login')
+  if (!(await financeAccess())) redirect('/admin-login')
 
   const params = await searchParams
   const modules = groups.flatMap(group => group.items)

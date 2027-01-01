@@ -3,7 +3,7 @@
 import { useRef,useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { searchSalesParties } from './sales-actions'
+import { lookupParties } from './quick-parties'
 
 import {
   findPurchase,
@@ -153,7 +153,7 @@ export default function PurchaseEditor({
 
     try {
 
-      const result=await searchSalesParties(query,0)
+      const result=await lookupParties(query).then(parties=>({ok:true as const,parties})).catch(()=>({ok:false as const,message:'Supplier search failed.'}))
 
       if(result.ok) {
         setParties(result.parties)

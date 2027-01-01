@@ -18,14 +18,13 @@ export default async function SettlementWorkspace({
   const showAccounts = !view || view === 'accounts'
   const mode = view === 'payment' ? 'PV' : 'RV'
 
-  const {data:moneyAccounts,error:moneyError}=await supabase
+  const [moneyResult,voucherResult]=await Promise.all([
+    showAccounts?null:supabase
     .from('finance_money_accounts')
     .select('id,name,account_type')
     .eq('is_active',true)
-    .order('name')
-
-
-  const { data,error } = await supabase
+    .order('name'),
+    showAccounts?null:supabase
     .from('finance_settlement_vouchers')
     .select(
       'id,voucher_number,voucher_date,invoice_number,party_name,payment_method,transaction_reference,amount:amount::text'
@@ -33,8 +32,11 @@ export default async function SettlementWorkspace({
     .eq('voucher_type',mode)
     .order('created_at',{ascending:false})
     .limit(50)
-
-  if (error || !data) return (
+  ])
+  const moneyAccounts=moneyResult?.data
+  const moneyError=moneyResult?.error
+  const data=voucherResult?.data
+  if (!showAccounts && (voucherResult?.error || !data)) return (
     <section className="fin-card">
       Unable to load settlement vouchers.
     </section>
@@ -85,7 +87,7 @@ export default async function SettlementWorkspace({
         key={mode}
         mode={mode}
         today={today}
-        records={data.map(r=>({
+        records={(data||[]).map(r=>({
           ...r,
           amount:String(r.amount),
         }))}
